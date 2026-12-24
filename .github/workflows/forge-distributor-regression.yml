@@ -132,6 +132,7 @@ jobs:
           repository: omidnavy/forge
           ref: ${{ env.FORGE_REF }}
           path: forge
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Check out Distributor
@@ -140,6 +141,7 @@ jobs:
           repository: omidnavy/distributor
           ref: ${{ env.DISTRIBUTOR_REF }}
           path: distributor
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Set up Node.js 26.15.0
