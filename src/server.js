@@ -360,6 +360,9 @@ export function createDistributorServer({ database, config = {} }) {
       }
 
       const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+      if (statusCode >= 500) {
+        process.stderr.write('Distributor request failed: ' + (error.stack ?? error.message) + '\\n');
+      }
       const body = { error: error.code ?? 'internal_error' };
       if (error.recommended) body.recommended = error.recommended;
       if (error.alternatives) body.alternatives = error.alternatives;
