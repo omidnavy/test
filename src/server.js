@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createReadStream } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import { httpError } from './errors.js';
 import { authenticateNode } from './auth.js';
