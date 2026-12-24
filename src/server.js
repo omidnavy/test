@@ -154,7 +154,7 @@ async function waitForResponseFinish(response) {
 async function streamDownload(database, node, downloadId, response, config) {
   expireAuthorizedDownloads(database);
   const event = database.prepare(`
-    SELECT download_events.*, artifacts.file_name, artifacts.size_bytes
+    SELECT download_events.*, artifacts.file_name, artifacts.size_bytes, artifacts.sha256 AS sha256
     FROM download_events
     JOIN artifacts ON artifacts.id = download_events.artifact_id
     WHERE download_events.id = ? AND download_events.node_id = ?
@@ -231,6 +231,11 @@ async function handleRequest(request, response, database, config) {
       architecture: 'x86_64',
       profiles: listCpuProfiles(),
     });
+    return;
+  }
+
+  if (['/health/live', '/health/ready', '/v1/cpu-profiles'].includes(pathname)) {
+    sendJson(response, 405, { error: 'method_not_allowed' });
     return;
   }
 
