@@ -11,6 +11,7 @@ The **Forge and Distributor regression** workflow checks out:
 It runs both applications' complete Node.js test suites, validates all 23 Forge product manifests/default recipes, then performs a rootless Podman HAProxy OCI build, signed release import/publication, and a separate native-context release.
 
 The Forge release-key test uses an isolated temporary key path and an invalid version to verify automatic Ed25519 key creation without starting a real image build.
+Its CLI fixture tests create temporary products with valid `product.json` and `versions/<version>/recipe.json` files, matching Forge's current catalogue rules.
 
 Because both source repositories are private, configure one repository secret before running that workflow:
 
