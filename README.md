@@ -10,6 +10,8 @@ The **Forge and Distributor regression** workflow checks out:
 
 It runs both applications' complete Node.js test suites, validates all 23 Forge product manifests/default recipes, then performs a rootless Podman HAProxy OCI build, signed release import/publication, and a separate native-context release.
 
+The Forge release-key test uses an isolated temporary key path and an invalid version to verify automatic Ed25519 key creation without starting a real image build.
+
 Because both source repositories are private, configure one repository secret before running that workflow:
 
 1. Create a fine-grained GitHub token with **Contents: read-only** access to `omidnavy/forge` and `omidnavy/distributor`.
