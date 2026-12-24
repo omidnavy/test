@@ -25,25 +25,25 @@ function periodBounds(license, now) {
 }
 
 function expireAuthorizedDownloadsInTransaction(database, timestamp) {
-  const expired = database.prepare(\`
+  const expired = database.prepare(`
     SELECT * FROM download_events
     WHERE status = 'authorized' AND authorization_expires_at <= ?
-  \`).all(timestamp);
+  `).all(timestamp);
 
   for (const event of expired) {
     const remaining = event.expected_bytes - event.bytes_transferred;
     if (event.usage_period_start && remaining > 0) {
-      database.prepare(\`
+      database.prepare(`
         UPDATE usage_periods
         SET bytes_reserved = MAX(0, bytes_reserved - ?), updated_at = ?
         WHERE license_id = ? AND period_start = ?
-      \`).run(remaining, timestamp, event.license_id, event.usage_period_start);
+      `).run(remaining, timestamp, event.license_id, event.usage_period_start);
     }
 
-    database.prepare(\`
+    database.prepare(`
       UPDATE download_events SET status = 'interrupted', completed_at = ?
       WHERE id = ? AND status = 'authorized'
-    \`).run(timestamp, event.id);
+    `).run(timestamp, event.id);
   }
   return expired.length;
 }
