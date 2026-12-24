@@ -1,5 +1,27 @@
 # System Atlas Factory Distributor
 
+## Regression test harness
+
+This public repository also runs the private Forge and Distributor integration branches without exposing either source repository.
+
+The **Forge and Distributor regression** workflow checks out:
+- `omidnavy/forge` branch `integration/release-bundles`
+- `omidnavy/distributor` branch `integration/forge-build-supervision`
+
+It runs both applications' complete Node.js test suites, validates all 23 Forge product manifests/default recipes, then performs a rootless Podman HAProxy OCI build, signed release import/publication, and a separate native-context release.
+
+Because both source repositories are private, configure one repository secret before running that workflow:
+
+1. Create a fine-grained GitHub token with **Contents: read-only** access to `omidnavy/forge` and `omidnavy/distributor`.
+2. In this repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Name it `TEST_SOURCE_READ_TOKEN` and paste the token as its value. Do not put the token in source files or chat.
+4. Open **Actions → Forge and Distributor regression → Run workflow**.
+
+The workflow can also be run against other branch names or commit SHAs using its `forge_ref` and `distributor_ref` inputs.
+
+---
+
+
 Distributor is the license-aware delivery service for artifacts produced by System Atlas Factory Forge.
 
 Forge builds OCI images and native build contexts. Distributor validates licenses and installation identities, resolves compatible published artifacts, enforces download entitlements and streams authorized artifacts. Distributor never compiles products.
