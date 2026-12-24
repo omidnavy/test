@@ -44,6 +44,7 @@ jobs:
           repository: omidnavy/forge
           ref: ${{ env.FORGE_REF }}
           path: forge
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Set up Node.js 26.15.0
@@ -99,6 +100,7 @@ jobs:
           repository: omidnavy/distributor
           ref: ${{ env.DISTRIBUTOR_REF }}
           path: distributor
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Set up Node.js 26.15.0
@@ -221,13 +223,13 @@ jobs:
             }
           }
 
-          async function waitForReady(name, url, child) {
+          async function waitForReady(name, url, child, headers = {}) {
             for (let attempt = 0; attempt < 60; attempt += 1) {
               if (child.exitCode !== null) {
                 throw new Error(name + ' exited before becoming ready (code ' + child.exitCode + ')');
               }
               try {
-                const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+                const response = await fetch(url, { headers, signal: AbortSignal.timeout(3000) });
                 if (response.ok) return;
               } catch {}
               await delay(1000);
@@ -295,7 +297,9 @@ jobs:
               '--port', '8765',
             ], forgeRoot);
 
-            await waitForReady('Forge', 'http://127.0.0.1:8765/health/ready', forge);
+            await waitForReady('Forge', 'http://127.0.0.1:8765/v1/catalogue', forge, {
+              authorization: 'Bearer ' + forgeToken,
+            });
 
             distributor = startService('Distributor', ['src/index.js'], distributorRoot);
             const distributorUrl = 'http://127.0.0.1:8780';
@@ -349,7 +353,7 @@ jobs:
               artifact.product_id === 'haproxy' && artifact.delivery_type === 'oci'));
             assert.ok(finalArtifacts.body.artifacts.some((artifact) =>
               artifact.product_id === 'haproxy' &&
-              artifact.delivery_type === 'native-context' &&
+              artifact.delivery_type === 'native' &&
               artifact.profile === 'native'));
             console.log(JSON.stringify({
               status: 'passed',
