@@ -1,26 +1,24 @@
-# Forge and Distributor regression tests
+# Public regression and test harness
 
-This repository is a small, public regression harness for the private [Forge](https://github.com/omidnavy/forge) and [Distributor](https://github.com/omidnavy/distributor) repositories.
+This public repository hosts CI-backed and regression tests for projects whose private source repositories cannot run GitHub Actions because of billing restrictions.
 
-It does not contain copies of either application's source code. The workflow checks out the selected refs from those repositories, runs their complete syntax checks and test suites, validates all 23 Forge product manifests and default recipes, and performs a real rootless Podman integration test:
+## Projects
 
-- Build HAProxy and its declared dependencies as a signed OCI release.
-- Verify and publish that release through Distributor.
-- Build and publish a separate native context-only release (never an OCI image).
+### Forge and Distributor
 
-## Run
+The existing workflow tests the private [Forge](https://github.com/omidnavy/forge) and [Distributor](https://github.com/omidnavy/distributor) repositories. It checks out selected refs, runs syntax checks and test suites, validates Forge product manifests and recipes, and performs rootless Podman integration tests.
 
-A push to `main` or a manual workflow dispatch starts the regression suite. The default refs are `main` for both repositories. For manual runs, the workflow also accepts explicit branch names, tags, or commit SHAs.
+See the workflow and its existing instructions for the required read-only source access token.
 
-Because Forge and Distributor are private, configure a repository secret:
+### System Atlas
 
-1. Create a fine-grained GitHub token with **Contents: read-only** access to `omidnavy/forge` and `omidnavy/distributor`.
-2. Add it under **Settings → Secrets and variables → Actions**.
-3. Name the secret `TEST_SOURCE_READ_TOKEN`.
-4. Run **Actions → Forge and Distributor regression → Run workflow**.
+This repository is also the designated public test repository for the private [System Atlas application](https://github.com/omidnavy/system-atlas).
 
-Never commit the token or place it in workflow logs.
+System Atlas-specific regression tests and workflows must be kept separate from the Forge/Distributor harness so each project can evolve and run independently. The application source remains in the private System Atlas repository; do not copy the full application source here.
 
-## Scope
+## General rules
 
-This repository contains only the regression workflow, its documentation, and the minimal ignore rules. Application code, application tests, runtime dependencies, and release logic remain in their respective source repositories.
+- Keep credentials in GitHub Actions secrets; never commit tokens.
+- Keep project-specific tests and workflows isolated.
+- Test the actual source revision selected for the run.
+- Do not treat a successful test workflow as permission to publish or deploy.
