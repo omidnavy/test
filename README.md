@@ -158,6 +158,6 @@ The initial implementation is one Node.js application with native ESM, modern Ja
 The latest Forge and Distributor pull-request branches contain build-history controls, isolated build activity scrolling, published-artifact links, and host-derived compile parallelism.
 
 - Forge: `omidnavy/forge@53446c093720ee3860bcd31820981e94a90a9e4c`
-- Distributor: `omidnavy/distributor@8d76ef0f241fe2765e891bcf33337d8a440420f9`
+- Distributor: `omidnavy/distributor@69e98b5d4b8edbf52dd82f2360babb46d2cb6d3b`
 
 A push to this repository's `main` branch runs the regression workflow against those integration branch names. The workflow checks both applications and the signed OCI/native release handoff.
