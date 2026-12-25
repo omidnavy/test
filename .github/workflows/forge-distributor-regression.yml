@@ -27,7 +27,7 @@ concurrency:
 
 env:
   FORGE_REF: ${{ inputs.forge_ref || 'main' }}
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'main' }}
+  DISTRIBUTOR_REF: feature/license-manager-ui
 
 jobs:
   forge-checks:
