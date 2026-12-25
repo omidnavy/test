@@ -1,0 +1,359 @@
+name: Forge and Distributor regression
+
+on:
+  push:
+    branches: [test/license-manager-ui]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORGE_REF: main
+  DISTRIBUTOR_REF: feature/license-manager-ui
+
+jobs:
+  forge-checks:
+    name: Forge catalogue and application tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out Forge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/forge
+          ref: ${{ env.FORGE_REF }}
+          path: forge
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js 26.15.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+
+      - name: Install Forge application dependencies
+        run: npm install --prefix forge/forge-app --no-audit --no-fund
+
+      - name: Run Forge syntax checks and complete test suite
+        run: npm run check --prefix forge/forge-app
+
+      - name: Validate every product manifest and default recipe
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { loadProductCatalogue } from './forge/forge-app/src/catalogue.js';
+
+          const catalogue = await loadProductCatalogue();
+          assert.equal(catalogue.total, 23, 'expected all 23 reference products');
+          assert.equal(catalogue.manifestCount, 23, 'every product must have product.json');
+          assert.equal(catalogue.invalidCount, 0, 'all product manifests and recipes must be valid');
+
+          for (const product of catalogue.products) {
+            assert.equal(product.status, 'valid', product.id);
+            const version = product.manifest.default_version;
+            const recipe = product.versions.find((item) => item.version === version);
+            assert.ok(recipe, product.id + ' must contain its default version recipe');
+            assert.equal(recipe.status, 'valid', product.id + '@' + version);
+          }
+
+          console.log(JSON.stringify({
+            status: 'passed',
+            products: catalogue.total,
+            manifests: catalogue.manifestCount,
+            invalid: catalogue.invalidCount,
+          }, null, 2));
+          NODE
+
+  distributor-checks:
+    name: Distributor syntax and application tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out Distributor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/distributor
+          ref: ${{ env.DISTRIBUTOR_REF }}
+          path: distributor
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js 26.15.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+
+      - name: Install Distributor dependencies
+        working-directory: distributor
+        run: npm install --no-audit --no-fund
+
+      - name: Run Distributor syntax checks and complete test suite
+        working-directory: distributor
+        run: npm run check
+
+  forge-distributor-e2e:
+    name: Podman build, signed release, and Distributor publication
+    runs-on: ubuntu-24.04
+    needs: [forge-checks, distributor-checks]
+    timeout-minutes: 180
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out Forge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/forge
+          ref: ${{ env.FORGE_REF }}
+          path: forge
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Check out Distributor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/distributor
+          ref: ${{ env.DISTRIBUTOR_REF }}
+          path: distributor
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js 26.15.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+
+      - name: Install application dependencies
+        run: |
+          npm install --prefix forge/forge-app --no-audit --no-fund
+          npm install --prefix distributor --no-audit --no-fund
+
+      - name: Install and verify rootless Podman
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman
+          fi
+          podman --version
+          test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
+
+      - name: Run real Forge to Distributor release-publication test
+        env:
+          FORGE_TEST_ROOT: ${{ runner.temp }}/forge-distributor-e2e
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { randomBytes } from 'node:crypto';
+          import { spawn } from 'node:child_process';
+          import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+          import { tmpdir } from 'node:os';
+          import { join, resolve } from 'node:path';
+          import { setTimeout as delay } from 'node:timers/promises';
+
+          const forgeRoot = resolve('forge');
+          const distributorRoot = resolve('distributor');
+          const root = await mkdtemp(join(tmpdir(), 'forge-distributor-e2e-'));
+          const artifacts = join(root, 'artifacts');
+          await mkdir(artifacts, { recursive: true });
+
+          const forgeToken = randomBytes(48).toString('base64url');
+          const adminToken = randomBytes(48).toString('base64url');
+          const licensePepper = randomBytes(48).toString('base64url');
+
+          const environment = {
+            ...process.env,
+            FORGE_API_TOKEN: forgeToken,
+            DISTRIBUTOR_HOST: '127.0.0.1',
+            DISTRIBUTOR_PORT: '8780',
+            DISTRIBUTOR_DB_PATH: join(root, 'distributor.sqlite'),
+            DISTRIBUTOR_ARTIFACTS_PATH: artifacts,
+            DISTRIBUTOR_ADMIN_TOKEN: adminToken,
+            DISTRIBUTOR_LICENSE_PEPPER: licensePepper,
+            DISTRIBUTOR_FORGE_URL: 'http://127.0.0.1:8765',
+            DISTRIBUTOR_FORGE_TOKEN: forgeToken,
+          };
+
+          function startService(name, args, cwd) {
+            const child = spawn(process.execPath, args, {
+              cwd,
+              env: environment,
+              stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            child.stdout.setEncoding('utf8');
+            child.stderr.setEncoding('utf8');
+            child.stdout.on('data', (chunk) => process.stdout.write('[' + name + '] ' + chunk));
+            child.stderr.on('data', (chunk) => process.stderr.write('[' + name + '] ' + chunk));
+            return child;
+          }
+
+          async function stopService(child) {
+            if (!child || child.exitCode !== null) return;
+            const closed = new Promise((resolvePromise) => child.once('close', resolvePromise));
+            child.kill('SIGTERM');
+            await Promise.race([closed, delay(15000)]);
+            if (child.exitCode === null) {
+              child.kill('SIGKILL');
+              await closed;
+            }
+          }
+
+          async function waitForReady(name, url, child, headers = {}) {
+            for (let attempt = 0; attempt < 60; attempt += 1) {
+              if (child.exitCode !== null) {
+                throw new Error(name + ' exited before becoming ready (code ' + child.exitCode + ')');
+              }
+              try {
+                const response = await fetch(url, { headers, signal: AbortSignal.timeout(3000) });
+                if (response.ok) return;
+              } catch {}
+              await delay(1000);
+            }
+            throw new Error(name + ' did not become ready: ' + url);
+          }
+
+          async function requestJson(url, options = {}) {
+            const response = await fetch(url, {
+              ...options,
+              signal: AbortSignal.timeout(15000),
+            });
+            const body = await response.json().catch(() => ({}));
+            return { response, body };
+          }
+
+          async function submitAndWait(baseUrl, request, label) {
+            const submitted = await requestJson(baseUrl + '/v1/admin/builds', {
+              method: 'POST',
+              headers: {
+                authorization: 'Bearer ' + adminToken,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify(request),
+            });
+            assert.equal(submitted.response.status, 202, label + ': ' + JSON.stringify(submitted.body));
+            const id = submitted.body.build?.id;
+            assert.equal(typeof id, 'string', label + ': Distributor build ID missing');
+
+            const deadline = Date.now() + 165 * 60 * 1000;
+            while (Date.now() < deadline) {
+              const current = await requestJson(baseUrl + '/v1/admin/builds/' + id, {
+                headers: { authorization: 'Bearer ' + adminToken },
+              });
+              assert.equal(current.response.status, 200, label + ': build status request failed');
+              const build = current.body.build;
+              if (build?.status === 'failed' || build?.publication_status === 'failed') {
+                const logs = await requestJson(baseUrl + '/v1/admin/builds/' + id + '/logs?after=0', {
+                  headers: { authorization: 'Bearer ' + adminToken },
+                });
+                const lines = logs.body.logs?.entries?.slice(-30).map((entry) => entry.line) ?? [];
+                throw new Error(label + ' failed: ' + JSON.stringify({
+                  status: build.status,
+                  publication_status: build.publication_status,
+                  error: build.error,
+                  publication_error: build.publication_error,
+                  logs: lines,
+                }, null, 2));
+              }
+              if (build?.status === 'completed' && build?.publication_status === 'published') {
+                console.log(label + ' published: ' + JSON.stringify(build));
+                return build;
+              }
+              await delay(5000);
+            }
+            throw new Error(label + ' did not finish within the 165-minute test limit');
+          }
+
+          let forge;
+          let distributor;
+          try {
+            forge = startService('Forge', [
+              'forge-app/src/cli.js', 'serve',
+              '--workspace', join(root, 'forge-workspace'),
+              '--port', '8765',
+            ], forgeRoot);
+
+            await waitForReady('Forge', 'http://127.0.0.1:8765/v1/catalogue', forge, {
+              authorization: 'Bearer ' + forgeToken,
+            });
+
+            distributor = startService('Distributor', ['src/index.js'], distributorRoot);
+            const distributorUrl = 'http://127.0.0.1:8780';
+            await waitForReady('Distributor', distributorUrl + '/health/ready', distributor);
+
+            const catalogueResult = await requestJson(distributorUrl + '/v1/admin/forge/catalogue', {
+              headers: { authorization: 'Bearer ' + adminToken },
+            });
+            assert.equal(catalogueResult.response.status, 200, JSON.stringify(catalogueResult.body));
+            assert.equal(catalogueResult.body.build_supervision_ready, true);
+            assert.equal(catalogueResult.body.release_trust_configured, true);
+            assert.equal(catalogueResult.body.release_key_id_matches, true);
+            assert.equal(catalogueResult.body.catalogue.total, 23);
+            assert.equal(catalogueResult.body.catalogue.unbuildable_count, 0);
+
+            const haproxy = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'haproxy');
+            assert.ok(haproxy?.buildable, 'HAProxy must be buildable');
+            assert.equal(haproxy.default_version, '3.4.9');
+            assert.ok(haproxy.versions.some((item) => item.version === '3.4.9' && item.status === 'valid'));
+
+            await submitAndWait(distributorUrl, {
+              schema_version: 1,
+              products: [{ product_id: 'haproxy', product_version: '3.4.9' }],
+              delivery_type: 'oci',
+              profile: 'generic',
+              engine: 'podman',
+            }, 'HAProxy OCI dependency-aware release');
+
+            const afterOci = await requestJson(distributorUrl + '/v1/admin/artifacts', {
+              headers: { authorization: 'Bearer ' + adminToken },
+            });
+            assert.equal(afterOci.response.status, 200);
+            assert.ok(afterOci.body.artifacts.some((artifact) =>
+              artifact.product_id === 'haproxy' &&
+              artifact.product_version === '3.4.9' &&
+              artifact.delivery_type === 'oci' &&
+              artifact.profile === 'generic'));
+
+            await submitAndWait(distributorUrl, {
+              schema_version: 1,
+              products: [{ product_id: 'haproxy', product_version: '3.4.9' }],
+              delivery_type: 'native-context',
+              profile: 'native',
+            }, 'HAProxy native context-only release');
+
+            const finalArtifacts = await requestJson(distributorUrl + '/v1/admin/artifacts', {
+              headers: { authorization: 'Bearer ' + adminToken },
+            });
+            assert.equal(finalArtifacts.response.status, 200);
+            assert.ok(finalArtifacts.body.artifacts.some((artifact) =>
+              artifact.product_id === 'haproxy' && artifact.delivery_type === 'oci'));
+            assert.ok(finalArtifacts.body.artifacts.some((artifact) =>
+              artifact.product_id === 'haproxy' &&
+              artifact.delivery_type === 'native' &&
+              artifact.profile === 'native'));
+            console.log(JSON.stringify({
+              status: 'passed',
+              catalogue_products: catalogueResult.body.catalogue.total,
+              release_signing_trust: 'automatically pinned and verified',
+              dependency_aware_oci: 'HAProxy 3.4.9',
+              native_delivery: 'context-only; no OCI image',
+              published_artifacts: finalArtifacts.body.artifacts.length,
+            }, null, 2));
+          } finally {
+            await stopService(distributor);
+            await stopService(forge);
+            await rm(root, { recursive: true, force: true });
+          }
+          NODE
