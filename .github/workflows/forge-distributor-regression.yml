@@ -10,12 +10,12 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: integration/release-bundles
+        default: main
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: integration/forge-build-supervision
+        default: main
         type: string
 
 permissions:
@@ -26,8 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || 'integration/release-bundles' }}
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'integration/forge-build-supervision' }}
+  FORGE_REF: ${{ inputs.forge_ref || 'main' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'main' }}
 
 jobs:
   forge-checks:
