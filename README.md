@@ -16,6 +16,8 @@ This repository is also the designated public test repository for the private [S
 
 System Atlas-specific regression tests and workflows must be kept separate from the Forge/Distributor harness so each project can evolve and run independently. The application source remains in the private System Atlas repository; do not copy the full application source here.
 
+The isolated [System Atlas regression workflow](.github/workflows/system-atlas-regression.yml) checks out the selected private branch, verifies the pinned Node.js 26.15.1 runtime, builds the production frontend, and runs the complete test suite. Its current tests include the sequential host-assessment/license wizard flow's deployment entitlement matrix, the metallic-gold compass geometry, the theme catalogue, and signed Distributor license inspection.
+
 ## General rules
 
 - Keep credentials in GitHub Actions secrets; never commit tokens.
