@@ -394,8 +394,9 @@ jobs:
       - name: Pull the exact Debian 13.8 test base and prepare an offline smoke image
         run: |
           set -euo pipefail
-          podman pull docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
-          podman tag docker.io/library/debian:13.8-slim localhost/atlas-rootless-smoke:13.8
+          smoke_image_id="$(podman pull --quiet docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d)"
+          test -n "$smoke_image_id"
+          podman tag "$smoke_image_id" localhost/atlas-rootless-smoke:13.8
           podman save --format oci-archive --output "$RUNNER_TEMP/podman-rootless-smoke.oci" localhost/atlas-rootless-smoke:13.8
           test -s "$RUNNER_TEMP/podman-rootless-smoke.oci"
 
