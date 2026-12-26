@@ -151,6 +151,7 @@ jobs:
           test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
 
       - name: Build and publish the Podman host-bundle release
+        id: published
         env:
           FORGE_API_TOKEN: ${{ secrets.FORGE_TEST_API_TOKEN }}
           DISTRIBUTOR_HOST: 127.0.0.1
