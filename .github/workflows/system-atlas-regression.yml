@@ -1,3 +1,4 @@
+# Checks first-launch deployment selection, signed registration, catalogue access, and verified OCI acquisition.
 name: System Atlas regression
 
 on:
