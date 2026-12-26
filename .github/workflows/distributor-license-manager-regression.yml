@@ -1,4 +1,4 @@
-# Tracks signed license inspection, encrypted key recovery/rotation, License Manager UI, and database migrations.
+# Tracks signed inspection, encrypted key recovery, License Manager UI, customer artifact catalogue, and deployment-mode enforcement.
 name: Distributor License Manager regression
 
 on:
