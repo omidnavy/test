@@ -11,7 +11,7 @@ on:
       atlas_ref:
         description: System Atlas branch, tag, or commit to test
         required: false
-        default: feature/first-launch-foundation
+        default: 3e444254528bd786c7e68a87a99280bbee05f895
         type: string
 
 permissions:
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ATLAS_REF: ${{ inputs.atlas_ref || 'feature/first-launch-foundation' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '3e444254528bd786c7e68a87a99280bbee05f895' }}
 
 jobs:
   system-atlas-checks:
