@@ -404,7 +404,7 @@ jobs:
           podman run --rm --privileged --network=none --security-opt label=disable \
             -v "$BUNDLE_PATH:/tmp/podman-host-runtime.tar.gz:ro" \
             docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d \
-            bash -lc '
+            bash -s <<'CONTAINER_SCRIPT'
               set -Eeuo pipefail
               mkdir -p /opt/atlas-podman
               tar -xzf /tmp/podman-host-runtime.tar.gz -C /opt/atlas-podman
@@ -446,4 +446,4 @@ jobs:
               rootless="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 /usr/bin/podman info --format "{{.Host.Security.Rootless}}")"
               test "$rootless" = "true"
               echo "Offline .deb install, rootless Podman, and Quadlet generator checks passed."
-            '
+          CONTAINER_SCRIPT
