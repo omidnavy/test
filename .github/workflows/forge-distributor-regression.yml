@@ -3,6 +3,9 @@ name: Forge and Distributor regression
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/forge-distributor-regression.yml
+      - .github/workflows/distributor-license-manager-regression.yml
   pull_request:
     branches: [main]
   workflow_dispatch:
