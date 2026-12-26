@@ -70,8 +70,8 @@ jobs:
           import { loadProductCatalogue } from './forge/forge-app/src/catalogue.js';
 
           const catalogue = await loadProductCatalogue();
-          assert.equal(catalogue.total, 23, 'expected all 23 reference products');
-          assert.equal(catalogue.manifestCount, 23, 'every product must have product.json');
+          assert.equal(catalogue.total, 24, 'expected all 24 reference products');
+          assert.equal(catalogue.manifestCount, 24, 'every product must have product.json');
           assert.equal(catalogue.invalidCount, 0, 'all product manifests and recipes must be valid');
 
           for (const product of catalogue.products) {
@@ -318,7 +318,7 @@ jobs:
             assert.equal(catalogueResult.body.build_supervision_ready, true);
             assert.equal(catalogueResult.body.release_trust_configured, true);
             assert.equal(catalogueResult.body.release_key_id_matches, true);
-            assert.equal(catalogueResult.body.catalogue.total, 23);
+            assert.equal(catalogueResult.body.catalogue.total, 24);
             assert.equal(catalogueResult.body.catalogue.unbuildable_count, 0);
 
             const haproxy = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'haproxy');

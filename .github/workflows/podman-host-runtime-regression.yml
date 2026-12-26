@@ -1,0 +1,408 @@
+name: Podman host runtime regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      forge_ref:
+        description: Forge branch, tag, or commit to test
+        required: false
+        default: feat/podman-host-runtime
+        type: string
+      distributor_ref:
+        description: Distributor branch, tag, or commit to test
+        required: false
+        default: feat/host-runtime-artifacts
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: podman-host-runtime-regression-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FORGE_REF: ${{ github.event.inputs.forge_ref || 'feat/podman-host-runtime' }}
+  DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || 'feat/host-runtime-artifacts' }}
+
+jobs:
+  source-validation:
+    name: Validate Forge and Distributor source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out Forge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/forge
+          ref: ${{ env.FORGE_REF }}
+          path: forge
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Check out Distributor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/distributor
+          ref: ${{ env.DISTRIBUTOR_REF }}
+          path: distributor
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js 26.15.1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+
+      - name: Install Forge dependencies and run all checks
+        run: |
+          npm install --prefix forge/forge-app --no-audit --no-fund
+          npm run check --prefix forge/forge-app
+
+      - name: Install Distributor dependencies and run all checks
+        run: |
+          npm install --prefix distributor --no-audit --no-fund
+          npm run check --prefix distributor
+
+      - name: Validate Podman product catalogue entry
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { loadProductCatalogue } from './forge/forge-app/src/catalogue.js';
+
+          const catalogue = await loadProductCatalogue();
+          assert.equal(catalogue.total, 24);
+          assert.equal(catalogue.manifestCount, 24);
+          assert.equal(catalogue.invalidCount, 0);
+          const product = catalogue.products.find((item) => item.id === 'podman-runtime');
+          assert.ok(product, 'Podman runtime product is missing');
+          assert.equal(product.status, 'valid');
+          assert.equal(product.manifest.default_version, '6.2.1');
+          assert.deepEqual(product.manifest.artifact_kinds, ['host-bundle']);
+          const recipe = product.versions.find((item) => item.version === '6.2.1');
+          assert.equal(recipe?.status, 'valid');
+          assert.equal(recipe.data.artifact.kind, 'host-bundle');
+          assert.deepEqual(recipe.data.artifact.platforms, ['linux/amd64']);
+          console.log(JSON.stringify({
+            status: 'passed',
+            catalogue_products: catalogue.total,
+            podman_version: recipe.version,
+            delivery: recipe.data.artifact.kind,
+            target: recipe.data.artifact.platforms,
+          }, null, 2));
+          NODE
+
+  host-bundle-e2e:
+    name: Build, publish, and offline-install Podman host bundle
+    runs-on: ubuntu-24.04
+    needs: source-validation
+    timeout-minutes: 180
+    env:
+      FORGE_TEST_ROOT: ${{ runner.temp }}/podman-host-runtime-e2e
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out Forge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/forge
+          ref: ${{ env.FORGE_REF }}
+          path: forge
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Check out Distributor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/distributor
+          ref: ${{ env.DISTRIBUTOR_REF }}
+          path: distributor
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js 26.15.1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+
+      - name: Install application dependencies
+        run: |
+          npm install --prefix forge/forge-app --no-audit --no-fund
+          npm install --prefix distributor --no-audit --no-fund
+
+      - name: Install and verify rootless Podman build engine
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman
+          fi
+          podman --version
+          test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
+
+      - name: Build and publish the Podman host-bundle release
+        env:
+          FORGE_API_TOKEN: ${{ secrets.FORGE_TEST_API_TOKEN }}
+          DISTRIBUTOR_HOST: 127.0.0.1
+          DISTRIBUTOR_PORT: '8780'
+          DISTRIBUTOR_DB_PATH: ${{ env.FORGE_TEST_ROOT }}/distributor.sqlite
+          DISTRIBUTOR_ARTIFACTS_PATH: ${{ env.FORGE_TEST_ROOT }}/artifacts
+          DISTRIBUTOR_ADMIN_TOKEN: ${{ secrets.DISTRIBUTOR_TEST_ADMIN_TOKEN }}
+          DISTRIBUTOR_LICENSE_PEPPER: ${{ secrets.DISTRIBUTOR_TEST_LICENSE_PEPPER }}
+          DISTRIBUTOR_FORGE_URL: http://127.0.0.1:8765
+          DISTRIBUTOR_FORGE_TOKEN: ${{ secrets.FORGE_TEST_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf "$FORGE_TEST_ROOT"
+          mkdir -p "$FORGE_TEST_ROOT"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createHash, randomBytes } from 'node:crypto';
+          import { createRequire } from 'node:module';
+          import { createReadStream } from 'node:fs';
+          import { appendFile, mkdir } from 'node:fs/promises';
+          import { spawn } from 'node:child_process';
+          import { join, resolve } from 'node:path';
+          import { setTimeout as delay } from 'node:timers/promises';
+
+          const forgeRoot = resolve('forge');
+          const distributorRoot = resolve('distributor');
+          const root = resolve(process.env.FORGE_TEST_ROOT);
+          const artifacts = join(root, 'artifacts');
+          await mkdir(artifacts, { recursive: true });
+
+          const forgeToken = process.env.FORGE_API_TOKEN || randomBytes(48).toString('base64url');
+          const adminToken = process.env.DISTRIBUTOR_ADMIN_TOKEN || randomBytes(48).toString('base64url');
+          const licensePepper = process.env.DISTRIBUTOR_LICENSE_PEPPER || randomBytes(48).toString('base64url');
+          const environment = {
+            ...process.env,
+            FORGE_API_TOKEN: forgeToken,
+            DISTRIBUTOR_HOST: '127.0.0.1',
+            DISTRIBUTOR_PORT: '8780',
+            DISTRIBUTOR_DB_PATH: join(root, 'distributor.sqlite'),
+            DISTRIBUTOR_ARTIFACTS_PATH: artifacts,
+            DISTRIBUTOR_ADMIN_TOKEN: adminToken,
+            DISTRIBUTOR_LICENSE_PEPPER: licensePepper,
+            DISTRIBUTOR_FORGE_URL: 'http://127.0.0.1:8765',
+            DISTRIBUTOR_FORGE_TOKEN: forgeToken,
+          };
+
+          function startService(name, args, cwd) {
+            const child = spawn(process.execPath, args, {
+              cwd,
+              env: environment,
+              stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            child.stdout.setEncoding('utf8');
+            child.stderr.setEncoding('utf8');
+            child.stdout.on('data', (chunk) => process.stdout.write('[' + name + '] ' + chunk));
+            child.stderr.on('data', (chunk) => process.stderr.write('[' + name + '] ' + chunk));
+            return child;
+          }
+
+          async function stopService(child) {
+            if (!child || child.exitCode !== null) return;
+            const closed = new Promise((resolvePromise) => child.once('close', resolvePromise));
+            child.kill('SIGTERM');
+            await Promise.race([closed, delay(15000)]);
+            if (child.exitCode === null) {
+              child.kill('SIGKILL');
+              await closed;
+            }
+          }
+
+          async function waitForReady(name, url, child, headers = {}) {
+            for (let attempt = 0; attempt < 60; attempt += 1) {
+              if (child.exitCode !== null) {
+                throw new Error(name + ' exited before becoming ready (code ' + child.exitCode + ')');
+              }
+              try {
+                const response = await fetch(url, { headers, signal: AbortSignal.timeout(3000) });
+                if (response.ok) return;
+              } catch {}
+              await delay(1000);
+            }
+            throw new Error(name + ' did not become ready: ' + url);
+          }
+
+          async function requestJson(url, options = {}) {
+            const response = await fetch(url, {
+              ...options,
+              signal: AbortSignal.timeout(15000),
+            });
+            const body = await response.json().catch(() => ({}));
+            return { response, body };
+          }
+
+          async function submitHostBundle(distributorUrl) {
+            const submitted = await requestJson(distributorUrl + '/v1/admin/builds', {
+              method: 'POST',
+              headers: {
+                authorization: 'Bearer ' + adminToken,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({
+                schema_version: 1,
+                products: [{ product_id: 'podman-runtime', product_version: '6.2.1' }],
+                delivery_type: 'host-bundle',
+                profile: 'debian13-amd64',
+                engine: 'podman',
+                jobs: 4,
+              }),
+            });
+            assert.equal(submitted.response.status, 202, JSON.stringify(submitted.body));
+            const id = submitted.body.build?.id;
+            assert.equal(typeof id, 'string', 'Distributor build ID missing');
+
+            const deadline = Date.now() + 165 * 60 * 1000;
+            while (Date.now() < deadline) {
+              const current = await requestJson(distributorUrl + '/v1/admin/builds/' + id, {
+                headers: { authorization: 'Bearer ' + adminToken },
+              });
+              assert.equal(current.response.status, 200, JSON.stringify(current.body));
+              const build = current.body.build;
+              if (build?.status === 'failed' || build?.publication_status === 'failed') {
+                const logs = await requestJson(distributorUrl + '/v1/admin/builds/' + id + '/logs?after=0', {
+                  headers: { authorization: 'Bearer ' + adminToken },
+                });
+                throw new Error('Podman host bundle failed: ' + JSON.stringify({
+                  status: build.status,
+                  publication_status: build.publication_status,
+                  error: build.error,
+                  publication_error: build.publication_error,
+                  logs: logs.body.logs?.entries?.slice(-60).map((entry) => entry.line) ?? [],
+                }, null, 2));
+              }
+              if (build?.status === 'completed' && build?.publication_status === 'published') {
+                console.log('Podman host bundle release published: ' + JSON.stringify(build));
+                return build;
+              }
+              await delay(5000);
+            }
+            throw new Error('Podman host bundle did not finish within the 165-minute limit');
+          }
+
+          let forge;
+          let distributor;
+          try {
+            forge = startService('Forge', [
+              'forge-app/src/cli.js', 'serve',
+              '--workspace', join(root, 'forge-workspace'),
+              '--port', '8765',
+            ], forgeRoot);
+            await waitForReady('Forge', 'http://127.0.0.1:8765/v1/catalogue', forge, {
+              authorization: 'Bearer ' + forgeToken,
+            });
+
+            distributor = startService('Distributor', ['src/index.js'], distributorRoot);
+            const distributorUrl = 'http://127.0.0.1:8780';
+            await waitForReady('Distributor', distributorUrl + '/health/ready', distributor);
+
+            const catalogueResult = await requestJson(distributorUrl + '/v1/admin/forge/catalogue', {
+              headers: { authorization: 'Bearer ' + adminToken },
+            });
+            assert.equal(catalogueResult.response.status, 200, JSON.stringify(catalogueResult.body));
+            assert.equal(catalogueResult.body.build_supervision_ready, true);
+            assert.equal(catalogueResult.body.catalogue.total, 24);
+            assert.equal(catalogueResult.body.catalogue.unbuildable_count, 0);
+            const podman = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'podman-runtime');
+            assert.ok(podman?.buildable, 'Podman host runtime must be buildable');
+            assert.equal(podman.default_version, '6.2.1');
+
+            const build = await submitHostBundle(distributorUrl);
+            const published = await requestJson(distributorUrl + '/v1/admin/artifacts', {
+              headers: { authorization: 'Bearer ' + adminToken },
+            });
+            assert.equal(published.response.status, 200, JSON.stringify(published.body));
+            const artifact = published.body.artifacts.find((item) =>
+              item.product_id === 'podman-runtime' &&
+              item.product_version === '6.2.1' &&
+              item.delivery_type === 'host-bundle' &&
+              item.profile === 'debian13-amd64');
+            assert.ok(artifact, 'Published Debian 13 host bundle is missing');
+
+            const require = createRequire(join(distributorRoot, 'package.json'));
+            const Database = require('better-sqlite3');
+            const database = new Database(join(root, 'distributor.sqlite'), { readonly: true });
+            let fileName;
+            try {
+              fileName = database.prepare(
+                "SELECT file_name FROM artifacts WHERE product_id = 'podman-runtime' AND product_version = '6.2.1' AND delivery_type = 'host-bundle' AND profile = 'debian13-amd64'",
+              ).get()?.file_name;
+            } finally {
+              database.close();
+            }
+            assert.equal(typeof fileName, 'string');
+            const archive = join(artifacts, fileName);
+            const hash = createHash('sha256');
+            let size = 0;
+            for await (const chunk of createReadStream(archive)) {
+              size += chunk.length;
+              hash.update(chunk);
+            }
+            assert.equal(size, artifact.size_bytes);
+            assert.equal(hash.digest('hex'), artifact.sha256);
+            assert.match(fileName, /\.host-bundle\.tar\.gz$/);
+            console.log(JSON.stringify({
+              status: 'published-and-hash-verified',
+              build_id: build.id,
+              product: artifact.product_id,
+              version: artifact.product_version,
+              target: artifact.profile,
+              bytes: size,
+              sha256: artifact.sha256,
+              archive,
+            }, null, 2));
+            await appendFile(process.env.GITHUB_OUTPUT, 'bundle_path=' + archive + '\n');
+          } finally {
+            await stopService(distributor);
+            await stopService(forge);
+          }
+          NODE
+
+      - name: Pull the exact Debian 13.8 test base
+        run: |
+          podman pull docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
+
+      - name: Verify offline installation, rootless Podman, and Quadlet paths
+        env:
+          BUNDLE_PATH: ${{ steps.published.outputs.bundle_path }}
+        run: |
+          set -euo pipefail
+          test -s "$BUNDLE_PATH"
+          podman run --rm --privileged --network=none --security-opt label=disable \
+            -v "$BUNDLE_PATH:/tmp/podman-host-runtime.tar.gz:ro" \
+            docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d \
+            bash -lc '
+              set -Eeuo pipefail
+              mkdir -p /opt/atlas-podman
+              tar -xzf /tmp/podman-host-runtime.tar.gz -C /opt/atlas-podman
+              cd /opt/atlas-podman
+              ./install.sh
+              test "$(/usr/bin/podman --version)" = "podman version 6.2.1"
+              test -x /usr/libexec/podman/quadlet
+              test -x /usr/libexec/podman/rootlessport
+              test -L /usr/lib/systemd/system-generators/podman-system-generator
+              test -L /usr/lib/systemd/user-generators/podman-user-generator
+              test -x /usr/lib/systemd/system-generators/podman-system-generator
+              test -x /usr/lib/systemd/user-generators/podman-user-generator
+              test ! -e /usr/lib/systemd/system/podman.socket
+              test ! -e /usr/lib/systemd/system/podman.service
+              useradd --uid 1001 --create-home atlas-test
+              printf "atlas-test:100000:65536\\n" >> /etc/subuid
+              printf "atlas-test:100000:65536\\n" >> /etc/subgid
+              install -d -o 1001 -g 1001 -m 0700 /run/user/1001
+              rootless="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 /usr/bin/podman info --format "{{.Host.Security.Rootless}}")"
+              test "$rootless" = "true"
+              echo "Offline .deb install, rootless Podman, and Quadlet generator checks passed."
+            '
