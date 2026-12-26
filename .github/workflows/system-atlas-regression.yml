@@ -1,3 +1,4 @@
+# Checks the revised wizard: deployment selection, Main/Worker connectivity, administrator setup, and final persistence.
 # Checks deployment exclusivity, registration, catalogue signing, OCI digest verification, and the complete Atlas test suite.
 name: System Atlas regression
 
