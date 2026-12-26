@@ -155,8 +155,8 @@ jobs:
           FORGE_API_TOKEN: ${{ secrets.FORGE_TEST_API_TOKEN }}
           DISTRIBUTOR_HOST: 127.0.0.1
           DISTRIBUTOR_PORT: '8780'
-          DISTRIBUTOR_DB_PATH: ${{ env.FORGE_TEST_ROOT }}/distributor.sqlite
-          DISTRIBUTOR_ARTIFACTS_PATH: ${{ env.FORGE_TEST_ROOT }}/artifacts
+          DISTRIBUTOR_DB_PATH: ${{ runner.temp }}/podman-host-runtime-e2e/distributor.sqlite
+          DISTRIBUTOR_ARTIFACTS_PATH: ${{ runner.temp }}/podman-host-runtime-e2e/artifacts
           DISTRIBUTOR_ADMIN_TOKEN: ${{ secrets.DISTRIBUTOR_TEST_ADMIN_TOKEN }}
           DISTRIBUTOR_LICENSE_PEPPER: ${{ secrets.DISTRIBUTOR_TEST_LICENSE_PEPPER }}
           DISTRIBUTOR_FORGE_URL: http://127.0.0.1:8765
