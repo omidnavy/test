@@ -24,3 +24,6 @@ The isolated [System Atlas regression workflow](.github/workflows/system-atlas-r
 - Keep project-specific tests and workflows isolated.
 - Test the actual source revision selected for the run.
 - Do not treat a successful test workflow as permission to publish or deploy.
+
+
+System Atlas local development uses `.env.example` as the committed template. Copy it to `.env`; the API server loads it with Node.js built-in `--env-file-if-exists=.env`, and `.env` is ignored by Git.
