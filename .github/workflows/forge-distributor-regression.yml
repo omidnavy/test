@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - .github/workflows/forge-distributor-regression.yml
       - .github/workflows/distributor-license-manager-regression.yml
+      - .github/workflows/system-atlas-regression.yml
   pull_request:
     branches: [main]
   workflow_dispatch:

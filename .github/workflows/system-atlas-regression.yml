@@ -1,5 +1,4 @@
-# Regression target: one license+administrator form, registration without topology, then Atlas workspace.
-# Checks deployment exclusivity, registration, catalogue signing, OCI digest verification, and the complete Atlas test suite.
+# Tests the minimal Atlas first launch: signed license inspection, topology-neutral registration, secure admin setup, and workspace launch.
 name: System Atlas regression
 
 on:
