@@ -391,18 +391,24 @@ jobs:
           }
           NODE
 
-      - name: Pull the exact Debian 13.8 test base
+      - name: Pull the exact Debian 13.8 test base and prepare an offline smoke image
         run: |
+          set -euo pipefail
           podman pull docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
+          podman tag docker.io/library/debian:13.8-slim localhost/atlas-rootless-smoke:13.8
+          podman save --format oci-archive --output "$RUNNER_TEMP/podman-rootless-smoke.oci" localhost/atlas-rootless-smoke:13.8
+          test -s "$RUNNER_TEMP/podman-rootless-smoke.oci"
 
       - name: Verify offline installation, rootless Podman, and Quadlet paths
         env:
           BUNDLE_PATH: ${{ steps.published.outputs.bundle_path }}
+          SMOKE_IMAGE_PATH: ${{ runner.temp }}/podman-rootless-smoke.oci
         run: |
           set -euo pipefail
           test -s "$BUNDLE_PATH"
           podman run --rm --privileged --network=none --security-opt label=disable \
             -v "$BUNDLE_PATH:/tmp/podman-host-runtime.tar.gz:ro" \
+            -v "$SMOKE_IMAGE_PATH:/tmp/podman-smoke-image.oci:ro" \
             docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d \
             bash -s <<'CONTAINER_SCRIPT'
               set -Eeuo pipefail
@@ -445,5 +451,65 @@ jobs:
               install -d -o 1001 -g 1001 -m 0700 /run/user/1001
               rootless="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 /usr/bin/podman info --format "{{.Host.Security.Rootless}}")"
               test "$rootless" = "true"
-              echo "Offline .deb install, rootless Podman, and Quadlet generator checks passed."
+              test -s /tmp/podman-smoke-image.oci
+
+              # Exercise the installed system Quadlet generator without requiring systemd.
+              install -d -m 0755 /tmp/atlas-system-quadlets /tmp/atlas-system-generator-output
+              cat > /tmp/atlas-system-quadlets/atlas-system-smoke.container <<'UNIT'
+              [Unit]
+              Description=System Atlas system Quadlet acceptance
+
+              [Container]
+              Image=localhost/atlas-rootless-smoke:13.8
+              ContainerName=atlas-system-quadlet-smoke
+              Pull=never
+
+              [Install]
+              WantedBy=default.target
+              UNIT
+              QUADLET_UNIT_DIRS=/tmp/atlas-system-quadlets \
+                /usr/lib/systemd/system-generators/podman-system-generator \
+                /tmp/atlas-system-generator-output
+              test -s /tmp/atlas-system-generator-output/atlas-system-smoke.service
+              grep -Fq 'localhost/atlas-rootless-smoke:13.8' \
+                /tmp/atlas-system-generator-output/atlas-system-smoke.service
+              test -L /tmp/atlas-system-generator-output/default.target.wants/atlas-system-smoke.service
+
+              # Load and run a real container as the unprivileged user, with no network.
+              runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                /usr/bin/podman --storage-driver=vfs load --input /tmp/podman-smoke-image.oci
+              container_output="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                /usr/bin/podman --storage-driver=vfs run \
+                  --rm --network=none --pull=never --cgroups=disabled \
+                  localhost/atlas-rootless-smoke:13.8 \
+                  /bin/sh -ec 'printf atlas-rootless-container-ok')"
+              test "$container_output" = "atlas-rootless-container-ok"
+
+              # Generate a user Quadlet unit as the same unprivileged account.
+              install -d -o 1001 -g 1001 -m 0700 /home/atlas-test/quadlet-units /home/atlas-test/quadlet-generator-output
+              cat > /home/atlas-test/quadlet-units/atlas-user-smoke.container <<'UNIT'
+              [Unit]
+              Description=System Atlas user Quadlet acceptance
+
+              [Container]
+              Image=localhost/atlas-rootless-smoke:13.8
+              ContainerName=atlas-user-quadlet-smoke
+              Pull=never
+
+              [Install]
+              WantedBy=default.target
+              UNIT
+              chown 1001:1001 /home/atlas-test/quadlet-units/atlas-user-smoke.container
+              runuser -u atlas-test -- env \
+                HOME=/home/atlas-test \
+                XDG_RUNTIME_DIR=/run/user/1001 \
+                QUADLET_UNIT_DIRS=/home/atlas-test/quadlet-units \
+                /usr/lib/systemd/user-generators/podman-user-generator \
+                /home/atlas-test/quadlet-generator-output
+              test -s /home/atlas-test/quadlet-generator-output/atlas-user-smoke.service
+              grep -Fq 'localhost/atlas-rootless-smoke:13.8' \
+                /home/atlas-test/quadlet-generator-output/atlas-user-smoke.service
+              test -L /home/atlas-test/quadlet-generator-output/default.target.wants/atlas-user-smoke.service
+
+              echo "Offline install, rootless container execution, and system/user Quadlet generation passed."
           CONTAINER_SCRIPT
