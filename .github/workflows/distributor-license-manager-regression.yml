@@ -1,0 +1,56 @@
+name: Distributor License Manager regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/distributor-license-manager-regression.yml
+  workflow_dispatch:
+    inputs:
+      distributor_ref:
+        description: Distributor branch, tag, or commit to test
+        required: false
+        default: feature/license-manager-ui
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: distributor-license-manager-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'feature/license-manager-ui' }}
+
+jobs:
+  distributor-license-manager:
+    name: Distributor license manager and API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out private Distributor source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/distributor
+          ref: ${{ env.DISTRIBUTOR_REF }}
+          path: distributor
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js 26.15.1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+
+      - name: Install Distributor dependencies
+        working-directory: distributor
+        run: npm install --no-audit --no-fund
+
+      - name: Run Distributor syntax checks and complete test suite
+        working-directory: distributor
+        run: npm run check
