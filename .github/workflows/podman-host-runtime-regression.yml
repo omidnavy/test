@@ -280,7 +280,13 @@ jobs:
                   publication_status: build.publication_status,
                   error: build.error,
                   publication_error: build.publication_error,
-                  logs: logs.body.logs?.entries?.slice(-60).map((entry) => entry.line) ?? [],
+                  log_count: logs.body.logs?.entries?.length ?? 0,
+                  logs_truncated: logs.body.logs_truncated ?? false,
+                  log_errors: (logs.body.logs?.entries ?? [])
+                    .filter((entry) => /\\b(error|failed|fatal|unable|cannot|no space|permission denied|exit code)\\b/i.test(entry.line))
+                    .slice(-80)
+                    .map((entry) => entry.line),
+                  logs: logs.body.logs?.entries?.slice(-220).map((entry) => entry.line) ?? [],
                 }, null, 2));
               }
               if (build?.status === 'completed' && build?.publication_status === 'published') {
