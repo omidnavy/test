@@ -466,7 +466,7 @@ jobs:
 
               [Install]
               WantedBy=default.target
-              UNIT
+          UNIT
               QUADLET_UNIT_DIRS=/tmp/atlas-system-quadlets \
                 /usr/lib/systemd/system-generators/podman-system-generator \
                 /tmp/atlas-system-generator-output
@@ -498,7 +498,7 @@ jobs:
 
               [Install]
               WantedBy=default.target
-              UNIT
+          UNIT
               chown 1001:1001 /home/atlas-test/quadlet-units/atlas-user-smoke.container
               runuser -u atlas-test -- env \
                 HOME=/home/atlas-test \
