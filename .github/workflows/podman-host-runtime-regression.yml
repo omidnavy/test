@@ -497,6 +497,28 @@ jobs:
                 echo "Rootless $network_backend networking passed."
               done
 
+              # Exercise a user-defined Netavark network and Aardvark DNS between containers.
+              runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                /usr/bin/podman --storage-driver=vfs network create atlas-ci-smoke
+              runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                /usr/bin/podman --storage-driver=vfs run \
+                  --detach --name atlas-dns-target \
+                  --network=atlas-ci-smoke --network-alias=atlas-dns-target \
+                  --pull=never --cgroups=disabled \
+                  localhost/atlas-rootless-smoke:13.8 \
+                  /bin/sh -ec 'exec sleep 60'
+              dns_result="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                /usr/bin/podman --storage-driver=vfs run \
+                  --rm --network=atlas-ci-smoke --pull=never --cgroups=disabled \
+                  localhost/atlas-rootless-smoke:13.8 \
+                  /usr/bin/getent hosts atlas-dns-target)"
+              test -n "$dns_result"
+              runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                /usr/bin/podman --storage-driver=vfs rm --force atlas-dns-target
+              runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                /usr/bin/podman --storage-driver=vfs network rm atlas-ci-smoke
+              echo "Rootless Netavark bridge and Aardvark DNS passed."
+
               # Generate a user Quadlet unit as the same unprivileged account.
               install -d -o 1001 -g 1001 -m 0700 /home/atlas-test/quadlet-units /home/atlas-test/quadlet-generator-output
               cat > /home/atlas-test/quadlet-units/atlas-user-smoke.container <<'UNIT'
