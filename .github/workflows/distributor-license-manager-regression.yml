@@ -1,3 +1,4 @@
+# Checks node-role migration, Main/Worker registration invariants, signed inspection, and customer catalogue access.
 # Checks signed inspection resume, deployment restoration, signed customer catalogue, encrypted recovery, and deployment-mode enforcement.
 # Tracks inspection recovery of existing node IDs/deployments, customer catalogue, encrypted keys, and exclusive deployment modes.
 name: Distributor License Manager regression
