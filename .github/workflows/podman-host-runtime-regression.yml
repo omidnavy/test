@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: podman-host-runtime-regression-${{ github.ref }}
+  group: podman-host-runtime-regression-v2-${{ github.ref }}
   cancel-in-progress: false
 
 env:
