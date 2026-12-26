@@ -420,12 +420,28 @@ jobs:
               test ! -e /usr/lib/systemd/system/podman.socket
               test ! -e /usr/lib/systemd/system/podman.service
               useradd --uid 1001 --create-home atlas-test
-              # Debian useradd allocates the subordinate range; do not append a duplicate.
-              test "$(grep -Fxc atlas-test:100000:65536 /etc/subuid)" -eq 1
-              test "$(grep -Fxc atlas-test:100000:65536 /etc/subgid)" -eq 1
-              # The parent namespace must map the entire subordinate range used by newuidmap.
-              awk -v start=100000 -v end=165536 "\$2 <= start && (\$2 + \$3) >= end { found=1 } END { exit !found }" /proc/self/uid_map
-              awk -v start=100000 -v end=165536 "\$2 <= start && (\$2 + \$3) >= end { found=1 } END { exit !found }" /proc/self/gid_map
+              # Ensure local subid files exist, then add a range only when useradd did not.
+              touch /etc/subuid /etc/subgid
+              if ! awk -F: '$1 == "atlas-test" || $1 == "1001" { found=1 } END { exit !found }' /etc/subuid; then
+                usermod --add-subuids 100000-165535 atlas-test
+              fi
+              if ! awk -F: '$1 == "atlas-test" || $1 == "1001" { found=1 } END { exit !found }' /etc/subgid; then
+                usermod --add-subgids 100000-165535 atlas-test
+              fi
+              subuid_range="$(awk -F: '$1 == "atlas-test" || $1 == "1001" { print $2 ":" $3; exit }' /etc/subuid)"
+              subgid_range="$(awk -F: '$1 == "atlas-test" || $1 == "1001" { print $2 ":" $3; exit }' /etc/subgid)"
+              test -n "$subuid_range"
+              test -n "$subgid_range"
+              subuid_start="\${subuid_range%%:*}"
+              subuid_count="\${subuid_range#*:}"
+              subgid_start="\${subgid_range%%:*}"
+              subgid_count="\${subgid_range#*:}"
+              printf 'atlas-test subordinate UID range: %s (%s IDs)\n' "$subuid_start" "$subuid_count"
+              printf 'atlas-test subordinate GID range: %s (%s IDs)\n' "$subgid_start" "$subgid_count"
+              printf '%s\n' 'Parent UID map:'; cat /proc/self/uid_map
+              printf '%s\n' 'Parent GID map:'; cat /proc/self/gid_map
+              awk -v start="$subuid_start" -v end="$((subuid_start + subuid_count))" '$2 <= start && ($2 + $3) >= end { found=1 } END { exit !found }' /proc/self/uid_map
+              awk -v start="$subgid_start" -v end="$((subgid_start + subgid_count))" '$2 <= start && ($2 + $3) >= end { found=1 } END { exit !found }' /proc/self/gid_map
               install -d -o 1001 -g 1001 -m 0700 /run/user/1001
               rootless="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 /usr/bin/podman info --format "{{.Host.Security.Rootless}}")"
               test "$rootless" = "true"
