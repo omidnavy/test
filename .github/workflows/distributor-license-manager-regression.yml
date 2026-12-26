@@ -1,4 +1,4 @@
-# Checks topology-neutral registration, deferred entitlement enforcement and the v10 database migration.
+# Regression target: signed registration with deferred topology, entitlement checks on later configuration, schema v10.
 # Checks signed inspection resume, deployment restoration, signed customer catalogue, encrypted recovery, and deployment-mode enforcement.
 # Tracks inspection recovery of existing node IDs/deployments, customer catalogue, encrypted keys, and exclusive deployment modes.
 name: Distributor License Manager regression
