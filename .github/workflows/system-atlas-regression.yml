@@ -47,6 +47,12 @@ jobs:
           node-version: '26.15.1'
           package-manager-cache: false
 
+      - name: Verify the pinned Node.js runtime
+        working-directory: system-atlas
+        run: |
+          test "$(node --version)" = "v26.15.1"
+          test "$(cat .nvmrc)" = "26.15.1"
+
       - name: Install System Atlas dependencies
         working-directory: system-atlas
         run: npm install --no-audit --no-fund
