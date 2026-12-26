@@ -11,7 +11,7 @@ on:
       atlas_ref:
         description: System Atlas branch, tag, or commit to test
         required: false
-        default: 5c2cd889f669863633b97675ffbff17ff9fb235d
+        default: 10f61ae8df578d70c67c48f68c155be18a5a2f1e
         type: string
 
 permissions:
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ATLAS_REF: ${{ inputs.atlas_ref || '5c2cd889f669863633b97675ffbff17ff9fb235d' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '10f61ae8df578d70c67c48f68c155be18a5a2f1e' }}
 
 jobs:
   system-atlas-checks:
