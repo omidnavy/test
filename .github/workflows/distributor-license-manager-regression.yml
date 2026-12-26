@@ -1,3 +1,4 @@
+# Checks signed inspection recovery of existing node IDs/deployments, customer catalogue, encrypted keys, and exclusive deployment modes.
 # Tracks inspection recovery of existing node IDs/deployments, customer catalogue, encrypted keys, and exclusive deployment modes.
 name: Distributor License Manager regression
 
