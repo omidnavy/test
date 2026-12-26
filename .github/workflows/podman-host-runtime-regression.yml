@@ -486,6 +486,17 @@ jobs:
                   /bin/sh -ec 'printf atlas-rootless-container-ok')"
               test "$container_output" = "atlas-rootless-container-ok"
 
+              # Exercise both supported rootless network helpers without external network access.
+              for network_backend in pasta slirp4netns; do
+                network_output="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
+                  /usr/bin/podman --storage-driver=vfs run \
+                    --rm --network="$network_backend" --pull=never --cgroups=disabled \
+                    localhost/atlas-rootless-smoke:13.8 \
+                    /bin/sh -ec 'test -s /etc/resolv.conf; awk '\''$2 == "00000000" { found=1 } END { exit !found }'\'' /proc/net/route; printf rootless-network-ok')"
+                test "$network_output" = "rootless-network-ok"
+                echo "Rootless $network_backend networking passed."
+              done
+
               # Generate a user Quadlet unit as the same unprivileged account.
               install -d -o 1001 -g 1001 -m 0700 /home/atlas-test/quadlet-units /home/atlas-test/quadlet-generator-output
               cat > /home/atlas-test/quadlet-units/atlas-user-smoke.container <<'UNIT'
