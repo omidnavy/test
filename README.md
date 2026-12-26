@@ -35,4 +35,6 @@ System Atlas local development uses `.env.example` as the committed template. Co
 - Distributor's License Manager branch now supports selecting a license row to open its installation identities, copying the reference Key ID, and copying the one-time secret license key while it remains available in the active page session.
 - The Distributor branch also includes the signed, read-only inspection endpoint so the License Manager UI branch can be run locally with Atlas.
 
+The Distributor branch also includes a signed installation-only `GET /v1/catalogue` endpoint for published artifacts, host CPU compatibility, and server-side rejection of combined clustering plus distributed-services registrations.
+
 To validate the License Manager branch, manually dispatch [Forge and Distributor regression](.github/workflows/forge-distributor-regression.yml) with `forge_ref=main` and `distributor_ref=feature/license-manager-ui`. The branch is intentionally still a draft PR pending that run and review.
