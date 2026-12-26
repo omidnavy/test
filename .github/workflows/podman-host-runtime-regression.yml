@@ -105,8 +105,6 @@ jobs:
     runs-on: ubuntu-24.04
     needs: source-validation
     timeout-minutes: 180
-    env:
-      FORGE_TEST_ROOT: ${{ runner.temp }}/podman-host-runtime-e2e
     steps:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,6 +151,7 @@ jobs:
       - name: Build and publish the Podman host-bundle release
         id: published
         env:
+          FORGE_TEST_ROOT: ${{ runner.temp }}/podman-host-runtime-e2e
           FORGE_API_TOKEN: ${{ secrets.FORGE_TEST_API_TOKEN }}
           DISTRIBUTOR_HOST: 127.0.0.1
           DISTRIBUTOR_PORT: '8780'
