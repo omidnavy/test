@@ -15,7 +15,7 @@ on:
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: 5eaae2687d01f8de932a7b47b84616f9414a275b
+        default: 0f48e1ae0257dcc171beea9f02e6896a4fa43197
         type: string
 
 permissions:
@@ -27,7 +27,7 @@ concurrency:
 
 env:
   FORGE_REF: ${{ github.event.inputs.forge_ref || 'bf7c07284bd928639f8bfbee8f482b7e95d0cfe7' }}
-  DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || '5eaae2687d01f8de932a7b47b84616f9414a275b' }}
+  DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || '0f48e1ae0257dcc171beea9f02e6896a4fa43197' }}
 
 jobs:
   source-validation:
