@@ -421,11 +421,11 @@ jobs:
               test ! -e /usr/lib/systemd/system/podman.service
               useradd --uid 1001 --create-home atlas-test
               # Debian useradd allocates the subordinate range; do not append a duplicate.
-              test "$(grep -Fxc 'atlas-test:100000:65536' /etc/subuid)" -eq 1
-              test "$(grep -Fxc 'atlas-test:100000:65536' /etc/subgid)" -eq 1
+              test "$(grep -Fxc atlas-test:100000:65536 /etc/subuid)" -eq 1
+              test "$(grep -Fxc atlas-test:100000:65536 /etc/subgid)" -eq 1
               # The parent namespace must map the entire subordinate range used by newuidmap.
-              awk -v start=100000 -v end=165536 '$2 <= start && ($2 + $3) >= end { found=1 } END { exit !found }' /proc/self/uid_map
-              awk -v start=100000 -v end=165536 '$2 <= start && ($2 + $3) >= end { found=1 } END { exit !found }' /proc/self/gid_map
+              awk -v start=100000 -v end=165536 "\$2 <= start && (\$2 + \$3) >= end { found=1 } END { exit !found }" /proc/self/uid_map
+              awk -v start=100000 -v end=165536 "\$2 <= start && (\$2 + \$3) >= end { found=1 } END { exit !found }" /proc/self/gid_map
               install -d -o 1001 -g 1001 -m 0700 /run/user/1001
               rootless="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 /usr/bin/podman info --format "{{.Host.Security.Rootless}}")"
               test "$rootless" = "true"
