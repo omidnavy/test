@@ -272,21 +272,36 @@ jobs:
               assert.equal(current.response.status, 200, JSON.stringify(current.body));
               const build = current.body.build;
               if (build?.status === 'failed' || build?.publication_status === 'failed') {
-                const logs = await requestJson(distributorUrl + '/v1/admin/builds/' + id + '/logs?after=0', {
-                  headers: { authorization: 'Bearer ' + adminToken },
-                });
+                const allLogs = [];
+                let afterSequence = 0;
+                let logState = null;
+                do {
+                  const logs = await requestJson(
+                    distributorUrl + '/v1/admin/builds/' + id + '/logs?after=' + String(afterSequence),
+                    { headers: { authorization: 'Bearer ' + adminToken } },
+                  );
+                  logState = logs.body.logs;
+                  if (!logState || !Array.isArray(logState.entries)) {
+                    throw new Error('Distributor returned invalid build logs: ' + JSON.stringify(logs.body));
+                  }
+                  allLogs.push(...logState.entries);
+                  if (logState.next_sequence <= afterSequence && logState.has_more) {
+                    throw new Error('Build log pagination did not advance');
+                  }
+                  afterSequence = logState.next_sequence;
+                } while (logState.has_more);
                 throw new Error('Podman host bundle failed: ' + JSON.stringify({
                   status: build.status,
                   publication_status: build.publication_status,
                   error: build.error,
                   publication_error: build.publication_error,
-                  log_count: logs.body.logs?.entries?.length ?? 0,
-                  logs_truncated: logs.body.logs_truncated ?? false,
-                  log_errors: (logs.body.logs?.entries ?? [])
+                  log_count: allLogs.length,
+                  logs_truncated: logState?.logs_truncated ?? false,
+                  log_errors: allLogs
                     .filter((entry) => /\\b(error|failed|fatal|unable|cannot|no space|permission denied|exit code)\\b/i.test(entry.line))
                     .slice(-80)
                     .map((entry) => entry.line),
-                  logs: logs.body.logs?.entries?.slice(-220).map((entry) => entry.line) ?? [],
+                  logs: allLogs.slice(-220).map((entry) => entry.line),
                 }, null, 2));
               }
               if (build?.status === 'completed' && build?.publication_status === 'published') {
