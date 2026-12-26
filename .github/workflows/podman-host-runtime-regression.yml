@@ -298,7 +298,7 @@ jobs:
                   log_count: allLogs.length,
                   logs_truncated: logState?.logs_truncated ?? false,
                   log_errors: allLogs
-                    .filter((entry) => /\\b(error|failed|fatal|unable|cannot|no space|permission denied|exit code)\\b/i.test(entry.line))
+                    .filter((entry) => /\b(error|failed|fatal|unable|cannot|no space|permission denied|exit code)\b/i.test(entry.line))
                     .slice(-80)
                     .map((entry) => entry.line),
                   logs: allLogs.slice(-220).map((entry) => entry.line),
