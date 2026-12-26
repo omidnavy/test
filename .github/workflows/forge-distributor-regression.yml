@@ -30,8 +30,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || 'main' }}
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'main' }}
+  FORGE_REF: ${{ inputs.forge_ref || 'feat/podman-host-runtime' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'feat/host-runtime-artifacts' }}
 
 jobs:
   forge-checks:
