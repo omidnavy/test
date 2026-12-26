@@ -1,4 +1,4 @@
-# Checks deployment exclusivity, Main/Worker topology and connectivity, secure administrator persistence, and final setup.
+# Checks the minimal first-launch flow: license validation, installation registration, admin hashing and workspace launch.
 # Checks deployment exclusivity, registration, catalogue signing, OCI digest verification, and the complete Atlas test suite.
 name: System Atlas regression
 
