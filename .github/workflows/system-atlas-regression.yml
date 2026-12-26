@@ -1,4 +1,4 @@
-# Checks the minimal first-launch flow: license validation, installation registration, admin hashing and workspace launch.
+# Regression target: one license+administrator form, registration without topology, then Atlas workspace.
 # Checks deployment exclusivity, registration, catalogue signing, OCI digest verification, and the complete Atlas test suite.
 name: System Atlas regression
 
