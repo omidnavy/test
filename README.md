@@ -38,3 +38,8 @@ System Atlas local development uses `.env.example` as the committed template. Co
 The Distributor branch also includes a signed installation-only `GET /v1/catalogue` endpoint for published artifacts, host CPU compatibility, and server-side rejection of combined clustering plus distributed-services registrations.
 
 To validate the License Manager branch, manually dispatch [Forge and Distributor regression](.github/workflows/forge-distributor-regression.yml) with `forge_ref=main` and `distributor_ref=feature/license-manager-ui`. The branch is intentionally still a draft PR pending that run and review.
+
+
+### Current System Atlas regression candidate
+
+The standalone architecture workspace regression is currently pinned to System Atlas source revision `76b224686959e49124f7ae719a041072c0c91ceb`. The isolated workflow builds the production frontend and runs the complete test suite for that exact revision.
