@@ -21,6 +21,7 @@ concurrency:
   group: system-atlas-regression-${{ github.ref }}
   cancel-in-progress: true
 
+# Push and pull-request runs use this pinned private source revision; workflow_dispatch can override atlas_ref.
 env:
   ATLAS_REF: ${{ inputs.atlas_ref || '7123f0ff27f9eff148cb794d60525e9f4ff343a3' }}
 
