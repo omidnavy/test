@@ -1,4 +1,4 @@
-# Tests topology-neutral registration, deferred license entitlement enforcement, and Distributor schema v10 migrations.
+# Tests the recovered License Manager UI/API, encrypted key recovery, topology-neutral registration, and Distributor schema migrations.
 name: Distributor License Manager regression
 
 on:
@@ -11,7 +11,7 @@ on:
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: feature/license-manager-ui
+        default: 7b4c20dba458336efaf8fd0a49a98306160b6d58
         type: string
 
 permissions:
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'feature/license-manager-ui' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || '7b4c20dba458336efaf8fd0a49a98306160b6d58' }}
 
 jobs:
   distributor-license-manager:
