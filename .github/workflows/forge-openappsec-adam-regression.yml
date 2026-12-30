@@ -52,7 +52,7 @@ jobs:
           jq -e '.optionalComponents.crowdsecAdam.enabledByDefault == false and .optionalComponents.crowdsecAdam.redistributionReview.status == "pending"' products/openappsec-agent/source.lock >/dev/null
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f07e8a9c2a8b8b2a1e2e8b3c2b97f95e0fd8a3d8 # v3.10.0
+        uses: docker/setup-buildx-action@v3
 
       - name: Build the real open-appsec Agent runtime image
         run: |
@@ -88,8 +88,10 @@ jobs:
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
             test ! -e /nano-service-installers/install-cp-agent-intelligence-service.sh
             test ! -e /nano-service-installers/install-cp-crowdsec-aux.sh
-            envs="$(docker image inspect "$IMAGE" --format "{{range .Config.Env}}{{println .}}{{end}}")"
-            grep -Fx "CROWDSEC_ENABLED=false" <<< "$envs"
+            echo "Both Adam payloads are present; bootstrap template is sanitized; runtime installers are absent."
+          '
+          envs="$(docker image inspect "$IMAGE" --format '{{range .Config.Env}}{{println .}}{{end}}')"
+          grep -Fx "CROWDSEC_ENABLED=false" <<< "$envs"
             echo "Both Adam payloads are present; bootstrap template is sanitized; default is disabled; runtime installers are absent."
           '
           
@@ -120,40 +122,40 @@ jobs:
       - name: Test disabled, enabled and disabled-again watchdog registration
         run: |
           set -euo pipefail
-          docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
-            set -euo pipefail
-            mkdir -p /etc/cp/watchdog /run/secrets
-            cat > /etc/cp/watchdog/cp-nano-watchdog <<'"'"'WATCHDOG'"'"'
+          docker run --rm --entrypoint /bin/bash "$IMAGE" -s <<'INSIDE'
+          set -euo pipefail
+          mkdir -p /etc/cp/watchdog /run/secrets
+          cat > /etc/cp/watchdog/cp-nano-watchdog <<'WATCHDOG'
           #!/bin/sh
-          printf "%s\n" "$*" >> /tmp/adam-watchdog-calls.log
+          printf "%s\\n" "$*" >> /tmp/adam-watchdog-calls.log
           WATCHDOG
-            chmod 0755 /etc/cp/watchdog/cp-nano-watchdog
+          chmod 0755 /etc/cp/watchdog/cp-nano-watchdog
 
-            # With no setting supplied, the bundled components must be inactive.
-            /usr/local/sbin/forge-activate-crowdsec
-            test "$(grep -c -- "^--register " /tmp/adam-watchdog-calls.log || true)" -eq 0
-            test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 3
+          # With no setting supplied, the bundled components must be inactive.
+          /usr/local/sbin/forge-activate-crowdsec
+          test "$(grep -c -- "^--register " /tmp/adam-watchdog-calls.log || true)" -eq 0
+          test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 3
 
-            printf "%s\n" "temporary-ci-bouncer-key" > /run/secrets/crowdsec-lapi-bouncer-key
-            chmod 0600 /run/secrets/crowdsec-lapi-bouncer-key
-            CROWDSEC_ENABLED=true \
-            CROWDSEC_LAPI_URL="http://127.0.0.1:8080/v1/decisions/stream" \
-            /usr/local/sbin/forge-activate-crowdsec
+          printf "%s\\n" "temporary-ci-bouncer-key" > /run/secrets/crowdsec-lapi-bouncer-key
+          chmod 0600 /run/secrets/crowdsec-lapi-bouncer-key
+          CROWDSEC_ENABLED=true \\
+          CROWDSEC_LAPI_URL="http://127.0.0.1:8080/v1/decisions/stream" \\
+          /usr/local/sbin/forge-activate-crowdsec
 
-            registrations="$(grep "^--register " /tmp/adam-watchdog-calls.log)"
-            test "$(printf "%s\n" "$registrations" | wc -l)" -eq 3
-            printf "%s\n" "$registrations" | sed -n "1p" | grep -F "/etc/cp/agentIntelligence/redis/redis-server"
-            printf "%s\n" "$registrations" | sed -n "2p" | grep -F "/etc/cp/agentIntelligence/cp-nano-agent-intelligence-service"
-            printf "%s\n" "$registrations" | sed -n "3p" | grep -F "/etc/cp/crowdsecAux/cp-nano-crowdsec-aux"
-            yq eval -e ".crowdSec.api.url == \"http://127.0.0.1:8080/v1/decisions/stream\" and .crowdSec.auth.data == \"temporary-ci-bouncer-key\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
-            test "$(stat -c "%a" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml)" = 600
-            test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/tenant-id)" = 600
-            test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/source-id)" = 600
+          registrations="$(grep "^--register " /tmp/adam-watchdog-calls.log)"
+          test "$(printf "%s\\n" "$registrations" | wc -l)" -eq 3
+          printf "%s\\n" "$registrations" | sed -n "1p" | grep -F "/etc/cp/agentIntelligence/redis/redis-server"
+          printf "%s\\n" "$registrations" | sed -n "2p" | grep -F "/etc/cp/agentIntelligence/cp-nano-agent-intelligence-service"
+          printf "%s\\n" "$registrations" | sed -n "3p" | grep -F "/etc/cp/crowdsecAux/cp-nano-crowdsec-aux"
+          yq eval -e '.crowdSec.api.url == "http://127.0.0.1:8080/v1/decisions/stream" and .crowdSec.auth.data == "temporary-ci-bouncer-key"' /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
+          test "$(stat -c "%a" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml)" = 600
+          test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/tenant-id)" = 600
+          test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/source-id)" = 600
 
-            CROWDSEC_ENABLED=false /usr/local/sbin/forge-activate-crowdsec
-            test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 6
-            echo "Default-disabled, enabled and disabled-again activation paths passed."
-          '
+          CROWDSEC_ENABLED=false /usr/local/sbin/forge-activate-crowdsec
+          test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 6
+          echo "Default-disabled, enabled and disabled-again activation paths passed."
+          INSIDE
 
       - name: Summarize redistribution gate
         run: |
