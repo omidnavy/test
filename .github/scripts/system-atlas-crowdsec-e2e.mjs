@@ -22,7 +22,7 @@ import { createInitialWorkspaceConfiguration } from "../../system-atlas/src/arch
 const forgeRoot = resolve(process.env.FORGE_DIR || "forge-crowdsec");
 const distributorRoot = resolve(process.env.DISTRIBUTOR_DIR || "distributor");
 const atlasRoot = resolve(process.env.ATLAS_DIR || "system-atlas");
-const forgeExpectedSha = process.env.FORGE_EXPECTED_SHA || "5b9dc0bc54d1ca5c702d76c9d173be9109cb45d2";
+const forgeExpectedSha = process.env.FORGE_EXPECTED_SHA || "956825821120c8241741bd6c5df7976b17936432";
 const distributorExpectedSha = process.env.DISTRIBUTOR_EXPECTED_SHA || "3aebc9e1066676bc0557a0f1c5af0fea4e62c0a9";
 const atlasExpectedSha = process.env.ATLAS_EXPECTED_SHA || "d6fedc31ee2a3ebd3aa66f51cc14ca470900a39e";
 const workRoot = await mkdtemp(join(tmpdir(), "system-atlas-crowdsec-e2e-"));
