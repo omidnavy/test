@@ -392,15 +392,6 @@ jobs:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check out exact Forge CrowdSec source revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: omidnavy/forge
-          ref: ${{ env.CROWDSEC_FORGE_REF }}
-          path: forge-crowdsec
-          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
-          persist-credentials: false
-
       - name: Install rootless Podman test engine
         run: |
           set -euo pipefail
@@ -420,4 +411,5 @@ jobs:
       - name: Build CrowdSec, preload all pinned Hub items, and test offline runtime
         env:
           FORGE_DIR: forge-crowdsec
+          TEST_SOURCE_READ_TOKEN: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
         run: bash .github/scripts/crowdsec-hub-preload-regression.sh
