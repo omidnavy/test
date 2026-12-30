@@ -35,7 +35,8 @@ jobs:
           mkdir -p inspection/payload
           sh "$installer" --info | tee inspection/makeself-info.txt
           sh "$installer" --list | tee inspection/archive-list.txt
-          sh "$installer" --noexec --target "$PWD/inspection/payload" | tee inspection/extraction.log
+          sudo sh "$installer" --noexec --target "$PWD/inspection/payload" | tee inspection/extraction.log
+          sudo chown -R "$USER":"$USER" inspection/payload
           find inspection/payload -type f -printf '%P\t%s bytes\n' | sort | tee inspection/file-inventory.txt
           find inspection/payload -type f -exec file {} \; | tee inspection/file-types.txt
 
