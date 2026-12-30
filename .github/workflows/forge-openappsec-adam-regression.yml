@@ -134,7 +134,7 @@ jobs:
               pgrep -f "[c]p-nano-watchdog" >/dev/null
               pgrep -f "[c]p-nano-agent-cache" >/dev/null
               pgrep -f "[k]8s-log-file-handler.sh" >/dev/null
-              grep -Fq "Installation completed successfully." /var/log/nano_agent/cp-nano-service-http-transaction-handler-install.log
+              grep -Fq "Installation completed successfully." /var/log/nano_agent/cp-nano-http-transaction-handler-install.log
             '; then
               ready=1
               break
