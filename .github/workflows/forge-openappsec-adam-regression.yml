@@ -40,6 +40,7 @@ jobs:
           repository: omidnavy/forge
           ref: ${{ env.FORGE_REF }}
           path: forge
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Record exact Forge source
