@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { spawn } from "node:child_process";
+import { Readable } from "node:stream";
 import { createReadStream } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, stat, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,6 +19,15 @@ import { registerInstallation } from "../../system-atlas/src/distributor/client.
 import { ARCHITECTURE_CATALOGUE } from "../../system-atlas/src/architecture/catalogue.js";
 import { enableProduct } from "../../system-atlas/src/architecture/model.js";
 import { createInitialWorkspaceConfiguration } from "../../system-atlas/src/architecture/workspace-configuration.js";
+import {
+  loadOrCreateAgentIdentity,
+  markAgentRegistered
+} from "../../system-atlas/src/agent/identity.js";
+import {
+  sendAgentHeartbeat,
+  sendAgentTaskCompletion
+} from "../../system-atlas/src/agent/client.js";
+import { importAgentArtifactTask } from "../../system-atlas/src/agent/artifacts.js";
 
 const forgeRoot = resolve(process.env.FORGE_DIR || "forge-crowdsec");
 const distributorRoot = resolve(process.env.DISTRIBUTOR_DIR || "distributor");
@@ -142,6 +152,46 @@ async function requestJson(url, options = {}) {
   return { response, payload };
 }
 
+async function fetchThroughRemoteAgentProxy(url, options = {}) {
+  const target = new URL(url);
+  if (target.origin !== "https://atlas.example.test") {
+    throw new Error("Remote Agent attempted an unexpected origin: " + target.origin);
+  }
+
+  return new Promise((resolveRequest, rejectRequest) => {
+    const request = httpRequest({
+      hostname: "127.0.0.1",
+      port: atlasPort,
+      path: target.pathname + target.search,
+      method: options.method ?? "GET",
+      setHost: false,
+      headers: {
+        host: "atlas.example.test",
+        "x-forwarded-proto": "https",
+        ...(options.headers ?? {})
+      }
+    }, (incoming) => {
+      const headers = {
+        "content-type": String(incoming.headers["content-type"] ?? "application/octet-stream")
+      };
+      for (const name of ["content-length", "cache-control", "x-content-type-options", "content-disposition"]) {
+        const value = incoming.headers[name];
+        if (typeof value === "string") headers[name] = value;
+      }
+      resolveRequest(new Response(Readable.toWeb(incoming), {
+        status: incoming.statusCode ?? 502,
+        headers
+      }));
+    });
+
+    request.once("error", rejectRequest);
+    if (options.signal) {
+      options.signal.addEventListener("abort", () => request.destroy(options.signal.reason), { once: true });
+    }
+    request.end(options.body);
+  });
+}
+
 async function getFreePorts(count) {
   const servers = Array.from({ length: count }, () => createServer());
   await Promise.all(servers.map((server) => new Promise((resolveListen, rejectListen) => {
@@ -254,6 +304,7 @@ try {
   const forgeUrl = "http://127.0.0.1:" + forgePort;
   const distributorUrl = "http://127.0.0.1:" + distributorPort;
   const atlasUrl = "http://127.0.0.1:" + atlasPort;
+  const agentPublicUrl = "https://atlas.example.test";
   const artifactsDirectory = join(workRoot, "distributor-artifacts");
   const distributorDatabase = join(workRoot, "distributor.sqlite");
   const forgeWorkspace = join(workRoot, "forge-workspace");
@@ -372,6 +423,18 @@ try {
   workspace.deployment.desired = enabledMain;
   workspace.deployment.active = structuredClone(enabledMain);
   workspace.deployment.last_applied_at = new Date().toISOString();
+  const remoteWorkerNodeId = "atlas-e2e-remote-worker";
+  for (const topology of [workspace.deployment_topology, workspace.active_deployment_topology]) {
+    topology.mode = "cluster";
+    topology.cluster.main.id = registration.node_id;
+    topology.cluster.main.name = "system-atlas-e2e-main";
+    topology.cluster.mainWorkloadRole = "worker";
+    topology.cluster.mainHostsWorkloads = true;
+    topology.cluster.workers[0].id = remoteWorkerNodeId;
+    topology.cluster.workers[0].name = "CrowdSec Remote Worker";
+    topology.cluster.edge.enabled = false;
+    topology.cluster.missionControl.hostId = remoteWorkerNodeId;
+  }
   const atlasDatabase = await openUserStore(atlasDataDirectory);
   try {
     saveWorkspaceConfiguration(atlasDatabase, {
@@ -388,7 +451,8 @@ try {
     ...baseEnvironment,
     ATLAS_DATA_DIR: atlasDataDirectory,
     ATLAS_PORT: String(atlasPort),
-    ATLAS_DISTRIBUTOR_URL: distributorUrl
+    ATLAS_DISTRIBUTOR_URL: distributorUrl,
+    ATLAS_AGENT_PUBLIC_URL: agentPublicUrl
   };
   const atlas = startService("System Atlas Main", ["src/index.js"], atlasRoot, atlasEnvironment);
   await waitForReady("System Atlas Main", atlasUrl + "/api/auth/status", atlas);
@@ -546,6 +610,191 @@ try {
     "image", "inspect", "--format", "{{.Config.User}}", artifactImageId
   ])).stdout.trim();
   assert.equal(imageUser, "65532:65532", "Published CrowdSec runtime must run as its unprivileged user");
+
+  const remoteEnrollmentResponse = await requestJson(atlasUrl + "/api/app/agents/enrollment", {
+    method: "POST",
+    headers: sameOriginHeaders,
+    body: JSON.stringify({
+      node_id: remoteWorkerNodeId,
+      node_role: "worker"
+    })
+  });
+  assert.equal(remoteEnrollmentResponse.response.status, 201, JSON.stringify(remoteEnrollmentResponse.payload));
+  const remoteEnrollment = remoteEnrollmentResponse.payload;
+  assert.equal(remoteEnrollment.agent_url, agentPublicUrl);
+
+  const remoteAgentDirectory = join(workRoot, "remote-agent-data");
+  await mkdir(remoteAgentDirectory, { recursive: true, mode: 0o700 });
+  let remoteIdentity = await loadOrCreateAgentIdentity(remoteAgentDirectory);
+  const remoteInventory = structuredClone(localAgent.inventory);
+  remoteInventory.collectedAt = new Date().toISOString();
+  remoteInventory.host.hostname = "system-atlas-e2e-remote-worker";
+
+  const remoteRegistration = await fetchThroughRemoteAgentProxy(agentPublicUrl + "/api/agent/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      agent_id: remoteIdentity.agentId,
+      public_key: remoteIdentity.publicKey,
+      bootstrap_token: remoteEnrollment.enrollment_token,
+      inventory: remoteInventory
+    })
+  });
+  const remoteRegistrationPayload = await remoteRegistration.json();
+  assert.equal(remoteRegistration.status, 201, JSON.stringify(remoteRegistrationPayload));
+  assert.equal(remoteRegistrationPayload.node_id, remoteWorkerNodeId);
+  remoteIdentity = await markAgentRegistered(remoteAgentDirectory, remoteIdentity);
+
+  const remoteInitialHeartbeat = await sendAgentHeartbeat({
+    baseUrl: agentPublicUrl,
+    dataDirectory: remoteAgentDirectory,
+    identity: remoteIdentity,
+    inventory: remoteInventory,
+    fetchImpl: fetchThroughRemoteAgentProxy
+  });
+  remoteIdentity = remoteInitialHeartbeat.identity;
+  assert.equal(remoteInitialHeartbeat.response.acknowledged_sequence, 1);
+
+  const remotePlanResponse = await requestJson(
+    atlasUrl + "/api/app/agents/" + remoteIdentity.agentId + "/artifacts/plan",
+    {
+      method: "POST",
+      headers: sameOriginHeaders,
+      body: "{}"
+    }
+  );
+  assert.equal(remotePlanResponse.response.status, 201, JSON.stringify(remotePlanResponse.payload));
+  const remotePlan = remotePlanResponse.payload.plan;
+  assert.equal(remotePlan.agent_id, remoteIdentity.agentId);
+  const remoteCrowdsecEntry = remotePlan.entries.find((entry) => entry.artifact_product_id === "crowdsec");
+  assert.ok(remoteCrowdsecEntry, "Main did not plan CrowdSec for the remote Worker");
+  assert.equal(remoteCrowdsecEntry.sha256, publishedArtifact.sha256);
+  assert.equal(remoteCrowdsecEntry.size_bytes, publishedArtifact.size_bytes);
+  assert.equal(remoteCrowdsecEntry.delivery_type, "oci");
+
+  if (remoteCrowdsecEntry.status !== "cached") {
+    const remoteDownload = await requestJson(
+      atlasUrl + "/api/app/agents/" + remoteIdentity.agentId + "/artifacts/download",
+      {
+        method: "POST",
+        headers: sameOriginHeaders,
+        body: JSON.stringify({ plan_id: remotePlan.plan_id }),
+        timeoutMs: 180000
+      }
+    );
+    assert.equal(remoteDownload.response.status, 200, JSON.stringify(remoteDownload.payload));
+  }
+
+  const remoteImportRequest = await requestJson(
+    atlasUrl + "/api/app/agents/" + remoteIdentity.agentId + "/artifacts/import",
+    {
+      method: "POST",
+      headers: sameOriginHeaders,
+      body: JSON.stringify({ plan_id: remotePlan.plan_id }),
+      timeoutMs: 15000
+    }
+  );
+  assert.equal(remoteImportRequest.response.status, 202, JSON.stringify(remoteImportRequest.payload));
+  const remoteImportTaskId = remoteImportRequest.payload.task?.taskId;
+  assert.equal(remoteImportRequest.payload.task?.status, "queued");
+
+  const remoteTaskHeartbeat = await sendAgentHeartbeat({
+    baseUrl: agentPublicUrl,
+    dataDirectory: remoteAgentDirectory,
+    identity: remoteIdentity,
+    inventory: remoteInventory,
+    fetchImpl: fetchThroughRemoteAgentProxy
+  });
+  remoteIdentity = remoteTaskHeartbeat.identity;
+  const remoteTask = remoteTaskHeartbeat.response.task;
+  assert.equal(remoteTask?.taskId, remoteImportTaskId);
+  assert.equal(remoteTask?.type, "oci_import");
+
+  const remotePodmanRoot = join(workRoot, "remote-podman", "root");
+  const remotePodmanRunRoot = join(workRoot, "remote-podman", "runroot");
+  await mkdir(remotePodmanRoot, { recursive: true, mode: 0o700 });
+  await mkdir(remotePodmanRunRoot, { recursive: true, mode: 0o700 });
+  const remotePodmanCommand = (command, args, options = {}) => runCommand(
+    command,
+    ["--root", remotePodmanRoot, "--runroot", remotePodmanRunRoot, ...args],
+    { timeoutMs: options.timeout ?? 10 * 60 * 1000 }
+  );
+
+  const remoteImport = await importAgentArtifactTask(remoteTask, {
+    dataDirectory: remoteAgentDirectory,
+    inventory: remoteInventory,
+    baseUrl: agentPublicUrl,
+    identity: remoteIdentity,
+    fetchImpl: fetchThroughRemoteAgentProxy,
+    runCommand: remotePodmanCommand
+  });
+  remoteIdentity = remoteImport.agentIdentity;
+  assert.equal(remoteImport.count, 1);
+  assert.equal(remoteImport.imported[0].sha256, publishedArtifact.sha256);
+  assert.match(remoteImport.imported[0].output, /Loaded image/i);
+
+  const remoteCachedArchive = join(
+    remoteAgentDirectory,
+    "artifacts",
+    "cache",
+    publishedArtifact.sha256 + ".oci.tar.gz"
+  );
+  assert.equal((await stat(remoteCachedArchive)).size, publishedArtifact.size_bytes);
+  assert.equal(await hashFile(remoteCachedArchive), publishedArtifact.sha256);
+
+  const remoteImageIds = (await remotePodmanCommand("podman", [
+    "images", "--format", "{{.ID}}"
+  ])).stdout.split(/\s+/).filter(Boolean);
+  let remoteArtifactImageId = null;
+  for (const id of [...new Set(remoteImageIds)]) {
+    const labels = await remotePodmanCommand("podman", [
+      "image", "inspect", "--format", "{{json .Labels}}", id
+    ]);
+    let parsed = {};
+    try { parsed = JSON.parse(labels.stdout.trim()); } catch {}
+    if (parsed?.["io.system-atlas-factory.product"] === "crowdsec") {
+      remoteArtifactImageId = id;
+      break;
+    }
+  }
+  assert.ok(remoteArtifactImageId, "Remote Agent did not import CrowdSec into its separate Podman store");
+
+  const remoteCompletion = await sendAgentTaskCompletion({
+    baseUrl: agentPublicUrl,
+    dataDirectory: remoteAgentDirectory,
+    identity: remoteIdentity,
+    taskId: remoteImportTaskId,
+    status: "succeeded",
+    result: {
+      imported: remoteImport.imported,
+      count: remoteImport.count,
+      sizeBytes: remoteImport.sizeBytes
+    },
+    fetchImpl: fetchThroughRemoteAgentProxy
+  });
+  remoteIdentity = remoteCompletion.identity;
+
+  let completedRemoteImport = null;
+  const remoteImportDeadline = Date.now() + 120000;
+  while (Date.now() < remoteImportDeadline) {
+    const status = await requestJson(
+      atlasUrl + "/api/app/agents/" + remoteIdentity.agentId + "/artifacts/import",
+      { headers: { Accept: "application/json", Cookie: cookie } }
+    );
+    assert.equal(status.response.status, 200, JSON.stringify(status.payload));
+    completedRemoteImport = status.payload.task;
+    if (completedRemoteImport?.taskId === remoteImportTaskId && completedRemoteImport.status === "succeeded") break;
+    if (completedRemoteImport?.taskId === remoteImportTaskId && completedRemoteImport.status === "failed") {
+      throw new Error("Remote Agent failed OCI import: " + JSON.stringify(completedRemoteImport));
+    }
+    await delay(1000);
+  }
+  assert.equal(completedRemoteImport?.taskId, remoteImportTaskId);
+  assert.equal(completedRemoteImport?.status, "succeeded");
+  assert.equal(completedRemoteImport.result?.imported?.[0]?.sha256, publishedArtifact.sha256);
+  console.log("The remote Worker fetched the assigned CrowdSec archive from Main, verified it, and imported it into a separate rootless Podman image store: " + remoteArtifactImageId);
+
+
 
   // The downloaded product archive is the runtime image itself. The runtime
   // target has its root filesystem at /; it does not contain the build-stage
@@ -709,6 +958,16 @@ try {
       imported_count: completedImport.result.count,
       imported_sha256: completedImport.result.imported[0].sha256,
       podman_output: completedImport.result.imported[0].output
+    },
+    remote_agent: {
+      agent_id: remoteIdentity.agentId,
+      node_id: remoteWorkerNodeId,
+      task_id: remoteImportTaskId,
+      status: completedRemoteImport.status,
+      downloaded_sha256: await hashFile(remoteCachedArchive),
+      imported_sha256: completedRemoteImport.result.imported[0].sha256,
+      podman_image_id: remoteArtifactImageId,
+      separate_podman_root: remotePodmanRoot
     },
     runtime_cache: {
       hub_files: hubFiles,
