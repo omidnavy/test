@@ -92,9 +92,7 @@ jobs:
           '
           envs="$(docker image inspect "$IMAGE" --format '{{range .Config.Env}}{{println .}}{{end}}')"
           grep -Fx "CROWDSEC_ENABLED=false" <<< "$envs"
-            echo "Both Adam payloads are present; bootstrap template is sanitized; default is disabled; runtime installers are absent."
-          '
-          
+
       - name: Test real bundled Redis and both Redis modules under musl
         run: |
           set -euo pipefail
