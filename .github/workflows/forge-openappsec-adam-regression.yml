@@ -98,20 +98,20 @@ jobs:
           set -euo pipefail
           docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
             set -euo pipefail
-            redis-server --version
-            redis-cli --version
+            /etc/cp/agentIntelligence/redis/redis-server --version
+            /etc/cp/agentIntelligence/redis/redis-cli --version
             mkdir -p /tmp/adam-redis-test
-            redis-server /etc/cp/agentIntelligence/redis/redis.conf \
+            /etc/cp/agentIntelligence/redis/redis-server /etc/cp/agentIntelligence/redis/redis.conf \
               --daemonize yes --pidfile /tmp/adam-redis-test/redis.pid --dir /tmp/adam-redis-test
-            cleanup() { redis-cli -p 4444 shutdown nosave >/dev/null 2>&1 || true; }
+            cleanup() { /etc/cp/agentIntelligence/redis/redis-cli -p 4444 shutdown nosave >/dev/null 2>&1 || true; }
             trap cleanup EXIT
             ready=false
             for _ in $(seq 1 30); do
-              if redis-cli -p 4444 ping 2>/dev/null | grep -Fxq PONG; then ready=true; break; fi
+              if /etc/cp/agentIntelligence/redis/redis-cli -p 4444 ping 2>/dev/null | grep -Fxq PONG; then ready=true; break; fi
               sleep 1
             done
             test "$ready" = true
-            modules="$(redis-cli -p 4444 MODULE LIST)"
+            modules="$(/etc/cp/agentIntelligence/redis/redis-cli -p 4444 MODULE LIST)"
             grep -qi "search" <<< "$modules"
             grep -qi "ReJSON" <<< "$modules"
             echo "Bundled Redis and RediSearch/RedisJSON modules loaded successfully."
@@ -136,8 +136,8 @@ jobs:
 
           printf "%s\\n" "temporary-ci-bouncer-key" > /run/secrets/crowdsec-lapi-bouncer-key
           chmod 0600 /run/secrets/crowdsec-lapi-bouncer-key
-          CROWDSEC_ENABLED=true \\
-          CROWDSEC_LAPI_URL="http://127.0.0.1:8080/v1/decisions/stream" \\
+          CROWDSEC_ENABLED=true \
+          CROWDSEC_LAPI_URL="http://127.0.0.1:8080/v1/decisions/stream" \
           /usr/local/sbin/forge-activate-crowdsec
 
           registrations="$(grep "^--register " /tmp/adam-watchdog-calls.log)"
