@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: forge-openappsec-adam-regression
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   FORGE_REF: ${{ github.event.inputs.forge_ref || 'main' }}
