@@ -101,6 +101,7 @@ jobs:
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
+            grep -Fq 'if ! /usr/local/sbin/forge-activate-crowdsec' /entry.sh
             test ! -e /nano-service-installers/install-cp-agent-intelligence-service.sh
             test ! -e /nano-service-installers/install-cp-crowdsec-aux.sh
             echo "Both Adam payloads are present; bootstrap template is sanitized; runtime installers are absent."
@@ -149,6 +150,13 @@ jobs:
           /usr/local/sbin/forge-activate-crowdsec
           test "$(grep -c -- "^--register " /tmp/adam-watchdog-calls.log || true)" -eq 0
           test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 3
+
+          # Enabling without a supplied bouncer key must fail before registering any service.
+          if CROWDSEC_ENABLED=true CROWDSEC_LAPI_URL="http://127.0.0.1:8080/v1/decisions/stream" /usr/local/sbin/forge-activate-crowdsec; then
+            echo "Adam unexpectedly accepted a missing CrowdSec key file" >&2
+            exit 1
+          fi
+          test "$(grep -c -- "^--register " /tmp/adam-watchdog-calls.log || true)" -eq 0
 
           intel_tenant_id="$(yq eval -r '.asyncChild.localIdentity.tenantId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)"
           intel_source_id="$(yq eval -r '.asyncChild.localIdentity.sourceId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)"
