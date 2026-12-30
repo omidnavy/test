@@ -109,6 +109,54 @@ jobs:
           envs="$(docker image inspect "$IMAGE" --format '{{range .Config.Env}}{{println .}}{{end}}')"
           grep -Fx "CROWDSEC_ENABLED=false" <<< "$envs"
 
+      - name: Smoke-test real Standalone Agent with Adam disabled by default
+        run: |
+          set -euo pipefail
+          name=openappsec-agent-adam-default-disabled
+          cleanup() {
+            docker logs "$name" > "$RUNNER_TEMP/adam-default-disabled.log" 2>&1 || true
+            docker rm -f "$name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run --detach --name "$name" --ipc=host "$IMAGE" --standalone
+          ready=0
+          for _ in $(seq 1 120); do
+            state="$(docker inspect --format '{{.State.Status}}' "$name")"
+            if [ "$state" != "running" ]; then
+              echo "Agent exited during standalone startup (state=$state)." >&2
+              docker logs "$name" >&2 || true
+              exit 1
+            fi
+            if docker exec "$name" bash -c '
+              set -e
+              test -x /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq "/opt/adam-musl-libs" /etc/cp/watchdog/cp-nano-watchdog
+              pgrep -f "[c]p-nano-watchdog" >/dev/null
+              pgrep -f "[c]p-nano-agent-cache" >/dev/null
+              pgrep -f "[k]8s-log-file-handler.sh" >/dev/null
+              grep -Fq "Installation completed successfully." /var/log/nano_agent/cp-nano-service-http-transaction-handler-install.log
+            '; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "1" ]; then
+            echo "Core Agent services did not become ready." >&2
+            docker logs "$name" >&2 || true
+            exit 1
+          fi
+          docker exec "$name" bash -c '
+            set -e
+            ! pgrep -f "[c]p-nano-agent-intelligence-service"
+            ! pgrep -f "[c]p-nano-crowdsec-aux"
+            ! pgrep -f "[/]etc/cp/agentIntelligence/redis/redis-server"
+            ! grep -Fq "/etc/cp/agentIntelligence/redis/redis-server" /etc/cp/watchdog/wd.services
+            ! grep -Fq "/etc/cp/agentIntelligence/cp-nano-agent-intelligence-service" /etc/cp/watchdog/wd.services
+            ! grep -Fq "/etc/cp/crowdsecAux/cp-nano-crowdsec-aux" /etc/cp/watchdog/wd.services
+          '
+          echo "Standalone Agent core services are ready; Adam binaries are bundled but no Adam/Redis service is registered or running."
+
       - name: Test real bundled Redis and both Redis modules under musl
         run: |
           set -euo pipefail
