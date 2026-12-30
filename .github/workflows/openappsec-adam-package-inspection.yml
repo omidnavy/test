@@ -146,7 +146,7 @@ jobs:
               safe_lines = []
               for line in lines:
                   if re.search(r"(api.?key|password|secret|token|tenant.?id|source.?id)", line, re.I) and re.search(r"(=|:)", line):
-                      line = re.sub(r"([=:])\\s*.*$", r"\\1 [REDACTED]", line)
+                      line = re.sub(r"([=:])\s*.*$", r"\1 [REDACTED]", line)
                   safe_lines.append(line)
               (scripts / script_name).write_text("\n".join(safe_lines) + "\n")
           for package_name in ("install-cp-agent-intelligence-service", "install-cp-crowdsec-aux"):
@@ -161,7 +161,7 @@ jobs:
                   if source.is_file():
                       destination = report / (package_name + "--" + pathlib.Path(relative).name)
                       config_text = source.read_text(errors="replace")
-                      config_text = re.sub(r"(?im)^(\\s*(?:password|api.?key|secret|token|tenant.?id|source.?id)\\s*[:=]).*$", r"\\1 [REDACTED]", config_text)
+                      config_text = re.sub(r"(?im)^(\s*(?:password|api.?key|secret|token|tenant.?id|source.?id)\s*[:=]).*$", r"\1 [REDACTED]", config_text)
                       destination.write_text(config_text)
           PY
           find "$RUNNER_TEMP/adam-inspection" -type f -printf '%P\n' | sort > "$report/extracted-file-paths.txt"
