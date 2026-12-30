@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || 'main' }}
+  FORGE_REF: ${{ github.event.inputs.forge_ref || 'main' }}
   IMAGE: localhost/forge/openappsec-agent:adam-regression
 
 jobs:
