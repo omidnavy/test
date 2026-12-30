@@ -83,9 +83,16 @@ jobs:
             test -x /usr/local/sbin/forge-activate-crowdsec
             test -x /usr/local/bin/yq
             test -e /lib/ld-musl-x86_64.so.1
-            LD_LIBRARY_PATH=/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service
-            LD_LIBRARY_PATH=/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
-            LD_LIBRARY_PATH=/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /usr/lib/cpnano/libagent_external_sdk.so
+            test -s /opt/adam-musl-libs/libcurl.so.4
+            test -s /opt/adam-musl-libs/libstdc++.so.6
+            test -s /opt/adam-musl-libs/libgcc_s.so.1
+            test -s /opt/adam-musl-libs/libc.musl-x86_64.so.1
+            grep -Fx "libcurl-8.14.1-r4" /opt/adam-musl-libs/apk-packages.txt
+            grep -Fx "libstdc++-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
+            grep -Fx "libgcc-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
+            LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service
+            LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
+            LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /usr/lib/cpnano/libagent_external_sdk.so
             test -s /etc/cp/conf/agent-intelligence/agent-intelligence.policy
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
@@ -102,6 +109,7 @@ jobs:
           set -euo pipefail
           docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
             set -euo pipefail
+            export LD_LIBRARY_PATH="/opt/adam-musl-libs:/usr/lib/cpnano"
             /etc/cp/agentIntelligence/redis/redis-server --version
             /etc/cp/agentIntelligence/redis/redis-cli --version
             mkdir -p /tmp/adam-redis-test
