@@ -387,7 +387,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      CROWDSEC_FORGE_REF: \${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
+      CROWDSEC_FORGE_REF: ${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
     steps:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -396,9 +396,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: omidnavy/forge
-          ref: \${{ env.CROWDSEC_FORGE_REF }}
+          ref: ${{ env.CROWDSEC_FORGE_REF }}
           path: forge-crowdsec
-          token: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Install rootless Podman test engine
