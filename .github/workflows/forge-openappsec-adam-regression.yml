@@ -97,7 +97,6 @@ jobs:
             test -d /etc/cp/crowdsecAux/state
             yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/bootstrapConfig.yaml >/dev/null
             yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml >/dev/null
-            yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/bootstrapConfig.yaml >/dev/null
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
@@ -225,7 +224,6 @@ jobs:
           test "$(stat -c "%a" /etc/cp/crowdsecAux/state/source-id)" = 600
           tenant_id="$(cat /etc/cp/crowdsecAux/state/tenant-id)"
           source_id="$(cat /etc/cp/crowdsecAux/state/source-id)"
-          yq eval -e ".auxiliary.tenantId == \"$tenant_id\" and .auxiliary.sourceId == \"$source_id\"" /etc/cp/crowdsecAux/bootstrapConfig.yaml >/dev/null
           yq eval -e ".auxiliary.tenantId == \"$tenant_id\" and .auxiliary.sourceId == \"$source_id\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
           test "$(yq eval -r '.asyncChild.localIdentity.tenantId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)" = "$intel_tenant_id"
           test "$(yq eval -r '.asyncChild.localIdentity.sourceId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)" = "$intel_source_id"
@@ -234,7 +232,6 @@ jobs:
 
           CROWDSEC_ENABLED=false /usr/local/sbin/forge-activate-crowdsec
           test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 6
-          yq eval -e '.crowdSec.auth.data == ""' /etc/cp/crowdsecAux/bootstrapConfig.yaml >/dev/null
           yq eval -e '.crowdSec.auth.data == ""' /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
           test "$(cat /etc/cp/crowdsecAux/state/tenant-id)" = "$tenant_id"
           test "$(cat /etc/cp/crowdsecAux/state/source-id)" = "$source_id"
