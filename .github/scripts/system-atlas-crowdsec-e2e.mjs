@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -507,54 +507,59 @@ try {
   assert.ok(artifactImageId, "The Main-downloaded OCI artifact did not import into rootless Podman as a CrowdSec artifact image");
   console.log("The downloaded CrowdSec OCI artifact imports into rootless Podman: " + artifactImageId);
 
-  extractionContainerId = (await runCommand("podman", ["create", artifactImageId, "/bin/true"])).stdout.trim();
+  const imageUser = (await runCommand("podman", [
+    "image", "inspect", "--format", "{{.Config.User}}", artifactImageId
+  ])).stdout.trim();
+  assert.equal(imageUser, "65532:65532", "Published CrowdSec runtime must run as its unprivileged user");
+
+  // The downloaded product archive is the runtime image itself. The runtime
+  // target has its root filesystem at /; it does not contain the build-stage
+  // /opt/forge/artifacts/runtime path used by the intermediate artifact image.
+  extractionContainerId = (await runCommand("podman", [
+    "create", "--entrypoint", "/bin/true", artifactImageId
+  ])).stdout.trim();
   assert.ok(extractionContainerId);
-  const runtimeContext = join(workRoot, "crowdsec-runtime-context");
-  const runtimeRootfs = join(runtimeContext, "rootfs");
-  await mkdir(runtimeRootfs, { recursive: true });
-  await runCommand("podman", ["cp", extractionContainerId + ":/opt/forge/artifacts/runtime/.", runtimeRootfs + "/"], {
-    timeoutMs: 30000
-  });
+
+  const hubSeed = join(workRoot, "crowdsec-hub-seed");
+  const dataSeed = join(workRoot, "crowdsec-data-seed");
+  const metadataPath = join(workRoot, "crowdsec-runtime-metadata.json");
+  await mkdir(hubSeed, { recursive: true });
+  await mkdir(dataSeed, { recursive: true });
+  await runCommand("podman", [
+    "cp",
+    extractionContainerId + ":/usr/share/crowdsec/defaults/etc/crowdsec/hub/.",
+    hubSeed + "/"
+  ], { timeoutMs: 30000 });
+  await runCommand("podman", [
+    "cp",
+    extractionContainerId + ":/usr/share/crowdsec/defaults/var/lib/crowdsec/data/.",
+    dataSeed + "/"
+  ], { timeoutMs: 30000 });
+  await runCommand("podman", [
+    "cp",
+    extractionContainerId + ":/usr/share/forge/metadata.json",
+    metadataPath
+  ], { timeoutMs: 30000 });
   await runCommand("podman", ["rm", extractionContainerId]);
   extractionContainerId = null;
 
-  const crowdsecBinary = join(runtimeRootfs, "usr", "local", "bin", "crowdsec");
-  const cscliBinary = join(runtimeRootfs, "usr", "local", "bin", "cscli");
-  const entrypointBinary = join(runtimeRootfs, "usr", "local", "bin", "forge-crowdsec-entrypoint");
-  const hubSeed = join(runtimeRootfs, "usr", "share", "crowdsec", "defaults", "etc", "crowdsec", "hub");
-  const dataSeed = join(runtimeRootfs, "usr", "share", "crowdsec", "defaults", "var", "lib", "crowdsec", "data");
-  await Promise.all([stat(crowdsecBinary), stat(cscliBinary), stat(entrypointBinary)]);
+  const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
+  assert.equal(metadata.product, "crowdsec");
+  assert.equal(metadata.version, "v1.8.3");
+  assert.equal(metadata.hub?.preload?.policy, "all-indexed-items");
+  assert.equal(metadata.hub?.preload?.operation, "download-only");
+  assert.equal(metadata.hub?.preload?.install, false);
+
   const hubFiles = await countFiles(hubSeed);
   const dataFiles = await countFiles(dataSeed);
-  assert.ok(hubFiles > 100, "The downloaded CrowdSec artifact does not contain the full Hub package cache");
-  assert.ok(dataFiles > 0, "The downloaded CrowdSec artifact does not contain the Hub data cache");
+  assert.ok(hubFiles > 100, "The downloaded CrowdSec runtime does not contain the full Hub package cache");
+  assert.ok(dataFiles > 0, "The downloaded CrowdSec runtime does not contain the Hub data cache");
   const requiredOfflineCollection = join(hubSeed, "collections", "crowdsecurity", "base-http-scenarios.yaml");
   await stat(requiredOfflineCollection);
-  console.log("Extracted downloaded runtime contains " + hubFiles + " Hub package files and " + dataFiles + " Hub data files.");
+  console.log("Downloaded runtime contains " + hubFiles + " Hub package files and " + dataFiles + " Hub data files.");
 
-  const containerfile = [
-    "FROM scratch",
-    "COPY rootfs/ /",
-    "ENV CONFIG_FILE=/etc/crowdsec/config.yaml",
-    "ENV CROWDSEC_MACHINE_ID=crowdsec-local",
-    "ENV CROWDSEC_DATA_DIR=/var/lib/crowdsec/data",
-    "ENV TMPDIR=/tmp",
-    "USER 65532:65532",
-    "WORKDIR /",
-    "STOPSIGNAL SIGTERM",
-    'ENTRYPOINT ["/usr/local/bin/forge-crowdsec-entrypoint"]',
-    'CMD ["-no-capi", "-c", "/etc/crowdsec/config.yaml"]',
-    ""
-  ].join("\n");
-  await writeFile(join(runtimeContext, "Containerfile"), containerfile, "utf8");
-  const runtimeImage = "localhost/system-atlas/crowdsec-e2e:" + process.pid;
-  await runCommand("podman", [
-    "build", "--pull=never",
-    "--file", join(runtimeContext, "Containerfile"),
-    "--tag", runtimeImage,
-    runtimeContext
-  ], { timeoutMs: 120000 });
-
+  // Start the exact OCI runtime imported from Main's verified cache. No
+  // rebuild/repack is performed by Main or by this test harness.
   await runCommand("podman", [
     "run", "--detach",
     "--name", runtimeContainerName,
@@ -565,9 +570,8 @@ try {
     "--tmpfs", "/var/lib/crowdsec/data:rw,nosuid,nodev,size=128m,uid=65532,gid=65532,mode=0750",
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges",
-    runtimeImage
+    artifactImageId
   ]);
-
   let lapiReady = false;
   for (let attempt = 0; attempt < 90; attempt += 1) {
     try {
