@@ -1,5 +1,13 @@
 # Public regression and test harness
 
+## Current factory integration baseline
+
+The Forge–Distributor regression pins the CrowdSec offline-cache candidate at
+`956825821120c8241741bd6c5df7976b17936432` and Distributor `main` at
+`bda7ec5207b12dd9fadf61b81bf1763a602602e1`. Its Forge catalogue assertions
+expect 23 versioned products and the workflows use Node.js 26.15.1.
+
+
 This public repository hosts CI-backed and regression tests for projects whose private source repositories cannot run GitHub Actions because of billing restrictions.
 
 ## Projects
