@@ -11,7 +11,7 @@ on:
       atlas_ref:
         description: System Atlas branch, tag, or commit to test
         required: false
-        default: 242bedd3eab9512b05adad31b5ebd7544a387413
+        default: 33720c0bc007cb9be4569c5d7cf72dceb60cf85c
         type: string
 
 permissions:
@@ -23,7 +23,7 @@ concurrency:
 
 # Push and pull-request runs use this pinned private source revision; workflow_dispatch can override atlas_ref.
 env:
-  ATLAS_REF: ${{ inputs.atlas_ref || '242bedd3eab9512b05adad31b5ebd7544a387413' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '33720c0bc007cb9be4569c5d7cf72dceb60cf85c' }}
 
 jobs:
   system-atlas-checks:
