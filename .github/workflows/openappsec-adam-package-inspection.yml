@@ -149,20 +149,6 @@ jobs:
                       line = re.sub(r"([=:])\\s*.*$", r"\\1 [REDACTED]", line)
                   safe_lines.append(line)
               (scripts / script_name).write_text("\n".join(safe_lines) + "\n")
-          PY
-          find "$RUNNER_TEMP/adam-inspection" -type f -printf '%P\n' | sort > "$report/extracted-file-paths.txt"
-          cd "$report"
-          sha256sum package-inspection.md extracted-file-paths.txt > SHA256SUMS
-
-      - name: Upload sanitized inspection report only
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: openappsec-adam-package-report
-          path: |
-            ${{ runner.temp }}/adam-inspection/report/
-          if-no-files-found: error
-          retention-days: 7
-
           for package_name in ("install-cp-agent-intelligence-service", "install-cp-crowdsec-aux"):
               package_dir = root / package_name
               for relative in (
@@ -177,3 +163,16 @@ jobs:
                       config_text = source.read_text(errors="replace")
                       config_text = re.sub(r"(?im)^(\\s*(?:password|api.?key|secret|token|tenant.?id|source.?id)\\s*[:=]).*$", r"\\1 [REDACTED]", config_text)
                       destination.write_text(config_text)
+          PY
+          find "$RUNNER_TEMP/adam-inspection" -type f -printf '%P\n' | sort > "$report/extracted-file-paths.txt"
+          cd "$report"
+          sha256sum package-inspection.md extracted-file-paths.txt > SHA256SUMS
+
+      - name: Upload sanitized inspection report only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openappsec-adam-package-report
+          path: |
+            ${{ runner.temp }}/adam-inspection/report/
+          if-no-files-found: error
+          retention-days: 7
