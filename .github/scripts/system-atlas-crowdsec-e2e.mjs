@@ -492,7 +492,42 @@ try {
   assert.equal(await hashFile(artifactPath), publishedArtifact.sha256);
   console.log("Main downloaded the published OCI artifact from Distributor and verified SHA-256: " + publishedArtifact.sha256);
 
-  await runCommand("podman", ["load", "--input", artifactPath], { timeoutMs: 120000 });
+  const importRequest = await requestJson(
+    atlasUrl + "/api/app/agents/" + localAgent.agentId + "/artifacts/import",
+    {
+      method: "POST",
+      headers: sameOriginHeaders,
+      body: JSON.stringify({ plan_id: plan.plan_id }),
+      timeoutMs: 15000
+    }
+  );
+  assert.equal(importRequest.response.status, 202, JSON.stringify(importRequest.payload));
+  assert.equal(importRequest.payload.task?.status, "queued");
+  const importTaskId = importRequest.payload.task.taskId;
+
+  let completedImport = null;
+  const importDeadline = Date.now() + 120000;
+  while (Date.now() < importDeadline) {
+    const status = await requestJson(
+      atlasUrl + "/api/app/agents/" + localAgent.agentId + "/artifacts/import",
+      { headers: { Accept: "application/json", Cookie: cookie } }
+    );
+    assert.equal(status.response.status, 200, JSON.stringify(status.payload));
+    completedImport = status.payload.task;
+    if (completedImport?.taskId === importTaskId && completedImport.status === "succeeded") break;
+    if (completedImport?.taskId === importTaskId && completedImport.status === "failed") {
+      throw new Error("Main's local Agent failed the OCI import: " + JSON.stringify(completedImport));
+    }
+    await delay(1000);
+  }
+  assert.equal(completedImport?.taskId, importTaskId, "Main did not expose the queued Agent import task");
+  assert.equal(completedImport?.status, "succeeded", "Main's local Agent did not complete podman load within two minutes");
+  assert.equal(completedImport.result?.count, 1);
+  assert.equal(completedImport.result?.imported?.[0]?.sha256, publishedArtifact.sha256);
+  assert.equal(completedImport.result?.imported?.[0]?.productId, "crowdsec");
+  assert.match(completedImport.result?.imported?.[0]?.output ?? "", /Loaded image/i);
+  console.log("Main's local Agent verified and imported the cached CrowdSec OCI image into its Podman image store.");
+
   const loadedIds = (await runCommand("podman", ["images", "--format", "{{.ID}}"])).stdout.split(/\s+/).filter(Boolean);
   let artifactImageId = null;
   for (const id of [...new Set(loadedIds)]) {
@@ -666,6 +701,14 @@ try {
     main_cache: {
       count: cacheResponse.payload.count,
       verified_sha256: await hashFile(artifactPath)
+    },
+    agent_import: {
+      agent_id: localAgent.agentId,
+      task_id: importTaskId,
+      status: completedImport.status,
+      imported_count: completedImport.result.count,
+      imported_sha256: completedImport.result.imported[0].sha256,
+      podman_output: completedImport.result.imported[0].output
     },
     runtime_cache: {
       hub_files: hubFiles,
