@@ -1,0 +1,168 @@
+name: Forge open-appsec Adam bundle regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/forge-openappsec-adam-regression.yml
+      - .github/forge-openappsec-adam.request
+  workflow_dispatch:
+    inputs:
+      forge_ref:
+        description: Forge branch, tag, or commit to build
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-openappsec-adam-regression
+  cancel-in-progress: false
+
+env:
+  FORGE_REF: ${{ inputs.forge_ref || 'main' }}
+  IMAGE: localhost/forge/openappsec-agent:adam-regression
+
+jobs:
+  build-and-test:
+    name: Build OCI image and test bundled Adam lifecycle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out test harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out Forge main or selected source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/forge
+          ref: ${{ env.FORGE_REF }}
+          path: forge
+          persist-credentials: false
+
+      - name: Record exact Forge source
+        working-directory: forge
+        run: |
+          set -euo pipefail
+          echo "Forge source commit: $(git rev-parse HEAD)"
+          echo "Adam package checksums:"
+          jq -r '.optionalComponents.crowdsecAdam.installerPackages | to_entries[] | "\(.key) \(.value.sha256)"' products/openappsec-agent/source.lock
+          jq -e '.optionalComponents.crowdsecAdam.enabledByDefault == false and .optionalComponents.crowdsecAdam.redistributionReview.status == "pending"' products/openappsec-agent/source.lock >/dev/null
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f07e8a9c2a8b8b2a1e2e8b3c2b97f95e0fd8a3d8 # v3.10.0
+
+      - name: Build the real open-appsec Agent runtime image
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --progress=plain \
+            --load \
+            --platform linux/amd64 \
+            --build-arg BUILD_JOBS=4 \
+            --build-arg CPU_TARGET=generic \
+            --target runtime \
+            --tag "$IMAGE" \
+            --file forge/products/openappsec-agent/Containerfile \
+            forge/products/openappsec-agent/
+
+      - name: Verify the bundled files, sanitized defaults and no-install entrypoint
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
+            set -euo pipefail
+            test -x /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service
+            test -x /etc/cp/agentIntelligence/redis/redis-server
+            test -x /etc/cp/agentIntelligence/redis/redisearch.so
+            test -x /etc/cp/agentIntelligence/redis/rejson.so
+            test -x /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
+            test -s /usr/lib/cpnano/libagent_external_sdk.so
+            test -x /usr/local/sbin/forge-activate-crowdsec
+            test -x /usr/local/bin/yq
+            test -e /lib/ld-musl-x86_64.so.1
+            test -s /etc/cp/conf/agent-intelligence/agent-intelligence.policy
+            yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
+            ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
+            ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
+            test ! -e /nano-service-installers/install-cp-agent-intelligence-service.sh
+            test ! -e /nano-service-installers/install-cp-crowdsec-aux.sh
+            envs="$(docker image inspect "$IMAGE" --format "{{range .Config.Env}}{{println .}}{{end}}")"
+            grep -Fx "CROWDSEC_ENABLED=false" <<< "$envs"
+            echo "Both Adam payloads are present; bootstrap template is sanitized; default is disabled; runtime installers are absent."
+          '
+          
+      - name: Test real bundled Redis and both Redis modules under musl
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
+            set -euo pipefail
+            redis-server --version
+            redis-cli --version
+            mkdir -p /tmp/adam-redis-test
+            redis-server /etc/cp/agentIntelligence/redis/redis.conf \
+              --daemonize yes --pidfile /tmp/adam-redis-test/redis.pid --dir /tmp/adam-redis-test
+            cleanup() { redis-cli -p 4444 shutdown nosave >/dev/null 2>&1 || true; }
+            trap cleanup EXIT
+            ready=false
+            for _ in $(seq 1 30); do
+              if redis-cli -p 4444 ping 2>/dev/null | grep -Fxq PONG; then ready=true; break; fi
+              sleep 1
+            done
+            test "$ready" = true
+            modules="$(redis-cli -p 4444 MODULE LIST)"
+            grep -qi "search" <<< "$modules"
+            grep -qi "ReJSON" <<< "$modules"
+            echo "Bundled Redis and RediSearch/RedisJSON modules loaded successfully."
+          '
+
+      - name: Test disabled, enabled and disabled-again watchdog registration
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
+            set -euo pipefail
+            mkdir -p /etc/cp/watchdog /run/secrets
+            cat > /etc/cp/watchdog/cp-nano-watchdog <<'"'"'WATCHDOG'"'"'
+          #!/bin/sh
+          printf "%s\n" "$*" >> /tmp/adam-watchdog-calls.log
+          WATCHDOG
+            chmod 0755 /etc/cp/watchdog/cp-nano-watchdog
+
+            # With no setting supplied, the bundled components must be inactive.
+            /usr/local/sbin/forge-activate-crowdsec
+            test "$(grep -c -- "^--register " /tmp/adam-watchdog-calls.log || true)" -eq 0
+            test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 3
+
+            printf "%s\n" "temporary-ci-bouncer-key" > /run/secrets/crowdsec-lapi-bouncer-key
+            chmod 0600 /run/secrets/crowdsec-lapi-bouncer-key
+            CROWDSEC_ENABLED=true \
+            CROWDSEC_LAPI_URL="http://127.0.0.1:8080/v1/decisions/stream" \
+            /usr/local/sbin/forge-activate-crowdsec
+
+            registrations="$(grep "^--register " /tmp/adam-watchdog-calls.log)"
+            test "$(printf "%s\n" "$registrations" | wc -l)" -eq 3
+            printf "%s\n" "$registrations" | sed -n "1p" | grep -F "/etc/cp/agentIntelligence/redis/redis-server"
+            printf "%s\n" "$registrations" | sed -n "2p" | grep -F "/etc/cp/agentIntelligence/cp-nano-agent-intelligence-service"
+            printf "%s\n" "$registrations" | sed -n "3p" | grep -F "/etc/cp/crowdsecAux/cp-nano-crowdsec-aux"
+            yq eval -e ".crowdSec.api.url == \"http://127.0.0.1:8080/v1/decisions/stream\" and .crowdSec.auth.data == \"temporary-ci-bouncer-key\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
+            test "$(stat -c "%a" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml)" = 600
+            test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/tenant-id)" = 600
+            test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/source-id)" = 600
+
+            CROWDSEC_ENABLED=false /usr/local/sbin/forge-activate-crowdsec
+            test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 6
+            echo "Default-disabled, enabled and disabled-again activation paths passed."
+          '
+
+      - name: Summarize redistribution gate
+        run: |
+          {
+            echo "## Adam package acceptance"
+            echo
+            echo "- OCI build and bundled runtime checks passed."
+            echo "- Redis plus RediSearch/RedisJSON module startup passed."
+            echo "- Default-disabled, enabled and disabled-again watchdog paths passed."
+            echo "- External CrowdSec LAPI end-to-end decisions delivery was not exercised in this workflow."
+            echo "- Third-party redistribution/license review remains pending; this is not release clearance."
+          } >> "$GITHUB_STEP_SUMMARY"
