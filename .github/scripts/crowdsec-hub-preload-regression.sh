@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 FORGE_DIR="${FORGE_DIR:-forge-crowdsec}"
 if [ ! -d "$FORGE_DIR/.git" ]; then
-  : "\${TEST_SOURCE_READ_TOKEN:?TEST_SOURCE_READ_TOKEN is required to fetch the private Forge revision}"
+  : "${TEST_SOURCE_READ_TOKEN:?TEST_SOURCE_READ_TOKEN is required to fetch the private Forge revision}"
   mkdir -p "$(dirname "$FORGE_DIR")"
   git init "$FORGE_DIR"
   git -C "$FORGE_DIR" remote add origin https://github.com/omidnavy/forge.git
