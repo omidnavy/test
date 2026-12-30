@@ -3,6 +3,13 @@ name: Podman host runtime regression
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/podman-host-runtime-regression.yml
+      - .github/workflows/openappsec-adam-package-inspection.yml
+      - .github/workflows/system-atlas-regression.yml
+      - .github/workflows/forge-distributor-regression.yml
+      - .github/workflows/distributor-license-manager-regression.yml
+      - .github/adam-package-inspection.request
   pull_request:
     branches: [main]
   workflow_dispatch:
