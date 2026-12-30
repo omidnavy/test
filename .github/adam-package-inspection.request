@@ -1,0 +1,1 @@
+Inspect the two pinned open-appsec Makeself packages without executing their embedded installers. Reports must be sanitized and must not contain binary payloads or credentials.
