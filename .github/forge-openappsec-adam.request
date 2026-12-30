@@ -6,8 +6,9 @@ Required acceptance gates:
 - Confirm vendor Agent Intelligence async-child identity is preserved unchanged.
 - Confirm Adam auxiliary identity and CrowdSec API key are blank in both duplicate CrowdSec config copies.
 - Resolve musl dependencies for Redis, Intel, Adam, and external SDK.
+- Smoke-test the real Standalone Agent entrypoint with Adam disabled: core watchdog/HTTP handler start, Adam/Intel/Redis remain unregistered and stopped, and the watchdog uses the isolated musl runtime patch.
 - Start bundled Redis with RediSearch and RedisJSON modules.
-- Verify default-disabled state, fail-fast when enabled without a secret, enabled with a temporary CI-only bouncer key, and disabled-again state.
+- Test default-disabled, fail-fast when enabled without a secret, enabled with a temporary CI-only bouncer key, and disabled-again behavior.
 - Confirm Adam's generated auxiliary tenant/source IDs persist and reach both CrowdSec config copies.
 - Confirm disable clears the key from both runtime CrowdSec config copies.
 - Do not claim a live CrowdSec LAPI decision-stream pass or redistribution clearance from these local activation tests.
