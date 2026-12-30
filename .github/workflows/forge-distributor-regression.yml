@@ -398,9 +398,9 @@ jobs:
     needs: [forge-checks, distributor-checks]
     timeout-minutes: 180
     env:
-      SYSTEM_ATLAS_FORGE_REF: \${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
-      SYSTEM_ATLAS_DISTRIBUTOR_REF: \${{ github.event.inputs.system_distributor_ref || '3aebc9e1066676bc0557a0f1c5af0fea4e62c0a9' }}
-      SYSTEM_ATLAS_ATLAS_REF: \${{ github.event.inputs.atlas_ref || 'd6fedc31ee2a3ebd3aa66f51cc14ca470900a39e' }}
+      SYSTEM_ATLAS_FORGE_REF: ${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
+      SYSTEM_ATLAS_DISTRIBUTOR_REF: ${{ github.event.inputs.system_distributor_ref || '3aebc9e1066676bc0557a0f1c5af0fea4e62c0a9' }}
+      SYSTEM_ATLAS_ATLAS_REF: ${{ github.event.inputs.atlas_ref || 'd6fedc31ee2a3ebd3aa66f51cc14ca470900a39e' }}
     steps:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -409,18 +409,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: omidnavy/distributor
-          ref: \${{ env.SYSTEM_ATLAS_DISTRIBUTOR_REF }}
+          ref: ${{ env.SYSTEM_ATLAS_DISTRIBUTOR_REF }}
           path: distributor
-          token: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Check out exact System Atlas source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: omidnavy/system-atlas
-          ref: \${{ env.SYSTEM_ATLAS_ATLAS_REF }}
+          ref: ${{ env.SYSTEM_ATLAS_ATLAS_REF }}
           path: system-atlas
-          token: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
       - name: Set up Node.js 26.15.1
@@ -441,7 +441,7 @@ jobs:
       # the SHA begins with "00". Fetch the exact object directly and verify it.
       - name: Check out exact Forge CrowdSec source
         env:
-          TEST_SOURCE_READ_TOKEN: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          TEST_SOURCE_READ_TOKEN: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p forge-crowdsec
@@ -473,7 +473,7 @@ jobs:
           FORGE_DIR: forge-crowdsec
           DISTRIBUTOR_DIR: distributor
           ATLAS_DIR: system-atlas
-          FORGE_EXPECTED_SHA: \${{ env.SYSTEM_ATLAS_FORGE_REF }}
-          DISTRIBUTOR_EXPECTED_SHA: \${{ env.SYSTEM_ATLAS_DISTRIBUTOR_REF }}
-          ATLAS_EXPECTED_SHA: \${{ env.SYSTEM_ATLAS_ATLAS_REF }}
+          FORGE_EXPECTED_SHA: ${{ env.SYSTEM_ATLAS_FORGE_REF }}
+          DISTRIBUTOR_EXPECTED_SHA: ${{ env.SYSTEM_ATLAS_DISTRIBUTOR_REF }}
+          ATLAS_EXPECTED_SHA: ${{ env.SYSTEM_ATLAS_ATLAS_REF }}
         run: node .github/scripts/system-atlas-crowdsec-e2e.mjs
