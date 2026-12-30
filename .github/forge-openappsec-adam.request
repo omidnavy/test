@@ -1,7 +1,7 @@
-Build and test Forge main commit 11dcaabc48dea8f13dbbd061bae8f332438b96a5 with the current Adam regression workflow.
+Build and test Forge main commit 6a932236f511cde238c33f937632bb69dc0a07f5 with the current Adam regression workflow.
 
 Required acceptance gates:
-- Verify pinned Intel and CrowdSec Makeself archive, binary, bootstrap and service configuration hashes.
+- Verify the pinned Agent Intelligence and CrowdSec Auxiliary Makeself archive hashes and all critical payload/configuration hashes (all must be exactly 64 lowercase hex characters).
 - Build the real linux/amd64 open-appsec Agent OCI runtime image.
 - Confirm vendor Agent Intelligence async-child identity is preserved unchanged.
 - Confirm Adam auxiliary identity and CrowdSec API key are blank in both duplicate CrowdSec config copies.
