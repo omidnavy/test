@@ -336,10 +336,8 @@ try {
   });
   assert.equal(issued.response.status, 201, JSON.stringify(issued.payload));
   assert.equal(typeof issued.payload.license_key, "string");
-  const atlasIdentity = await (await import("../../system-atlas/src/installation-identity.js"))
-    .loadOrCreateInstallationIdentity(atlasDataDirectory);
-  const registration = await (await import("../../system-atlas/src/distributor/client.js"))
-    .registerInstallation({
+  const atlasIdentity = await loadOrCreateInstallationIdentity(atlasDataDirectory);
+  const registration = await registerInstallation({
       baseUrl: distributorUrl,
       licenseKey: issued.payload.license_key,
       nodeName: "system-atlas-e2e-main",
@@ -457,8 +455,8 @@ try {
     product: crowdsecEntry.artifact_product_id,
     version: crowdsecEntry.product_version,
     profile: crowdsecEntry.profile,
-    target_architecture: plan.target.architecture,
-    target_distribution: plan.target.distribution,
+    target_architecture: plan.target?.architecture ?? localAgent.inventory.operatingSystem.architecture,
+    target_distribution: plan.target?.distribution ?? localAgent.inventory.operatingSystem.distribution,
     sha256: crowdsecEntry.sha256
   }));
 
@@ -500,7 +498,7 @@ try {
     const labels = await runCommand("podman", ["image", "inspect", "--format", "{{json .Labels}}", id]);
     let parsed = {};
     try { parsed = JSON.parse(labels.stdout.trim()); } catch {}
-    if (parsed["io.system-atlas-factory.product"] === "crowdsec") {
+    if (parsed && parsed["io.system-atlas-factory.product"] === "crowdsec") {
       artifactImageId = id;
       break;
     }
