@@ -1,0 +1,1 @@
+Build and test the pinned Forge main Adam bundle. Require final OCI filesystem, musl runtime dependency, Redis modules, default-disabled, enabled and disabled-again watchdog tests. No real CrowdSec secret is used.
