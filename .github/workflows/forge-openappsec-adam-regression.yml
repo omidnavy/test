@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: forge-openappsec-adam-regression
+  group: forge-openappsec-adam-final
   cancel-in-progress: true
 
 env:
