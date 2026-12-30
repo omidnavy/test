@@ -2,7 +2,6 @@
 set -Eeuo pipefail
 
 FORGE_DIR="${FORGE_DIR:-forge-crowdsec}"
-ROOT="$(pwd)"
 WORK_DIR="${RUNNER_TEMP:-/tmp}/crowdsec-hub-preload-regression"
 PLATFORM="linux/amd64"
 BUILD_JOBS="4"
@@ -13,6 +12,12 @@ command -v jq >/dev/null
 command -v curl >/dev/null
 command -v git >/dev/null
 command -v openssl >/dev/null
+
+ACTUAL_FORGE_SHA="$(git -C "$FORGE_DIR" rev-parse HEAD)"
+if [ -n "${CROWDSEC_FORGE_REF:-}" ]; then
+  test "$ACTUAL_FORGE_SHA" = "$CROWDSEC_FORGE_REF"
+fi
+echo "Validated Forge source revision: $ACTUAL_FORGE_SHA"
 
 test -d "$FORGE_DIR/products/crowdsec"
 test -f "$FORGE_DIR/products/crowdsec/Containerfile"
