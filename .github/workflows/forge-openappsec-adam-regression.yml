@@ -93,7 +93,8 @@ jobs:
             LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service
             LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
             LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /usr/lib/cpnano/libagent_external_sdk.so
-            test -s /etc/cp/conf/agent-intelligence/agent-intelligence.policy
+            test -s /etc/cp/agentIntelligence/configs/agent-intelligence.policy
+            test -d /etc/cp/crowdsecAux/state
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
@@ -159,8 +160,10 @@ jobs:
           printf "%s\\n" "$registrations" | sed -n "3p" | grep -F "/etc/cp/crowdsecAux/cp-nano-crowdsec-aux"
           yq eval -e '.crowdSec.api.url == "http://127.0.0.1:8080/v1/decisions/stream" and .crowdSec.auth.data == "temporary-ci-bouncer-key"' /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
           test "$(stat -c "%a" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml)" = 600
-          test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/tenant-id)" = 600
-          test "$(stat -c "%a" /etc/cp/conf/crowdsec-aux/source-id)" = 600
+          test "$(stat -c "%a" /etc/cp/crowdsecAux/state/tenant-id)" = 600
+          test "$(stat -c "%a" /etc/cp/crowdsecAux/state/source-id)" = 600
+          cmp /etc/cp/agentIntelligence/configs/agent-intelligence.policy /etc/cp/conf/agent-intelligence/agent-intelligence.policy
+          test "$(stat -c "%a" /etc/cp/conf/agent-intelligence/agent-intelligence.policy)" = 600
 
           CROWDSEC_ENABLED=false /usr/local/sbin/forge-activate-crowdsec
           test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 6
