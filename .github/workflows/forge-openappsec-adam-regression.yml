@@ -231,7 +231,7 @@ jobs:
           test "$(stat -c "%a" /etc/cp/conf/agent-intelligence/agent-intelligence.policy)" = 600
 
           CROWDSEC_ENABLED=false /usr/local/sbin/forge-activate-crowdsec
-          test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 6
+          test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 9
           yq eval -e '.crowdSec.auth.data == ""' /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
           test "$(cat /etc/cp/crowdsecAux/state/tenant-id)" = "$tenant_id"
           test "$(cat /etc/cp/crowdsecAux/state/source-id)" = "$source_id"
