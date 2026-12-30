@@ -565,9 +565,9 @@ try {
     "--name", runtimeContainerName,
     "--network", "none",
     "--read-only",
-    "--tmpfs", "/tmp:rw,nosuid,nodev,size=16m,uid=65532,gid=65532,mode=0750",
-    "--tmpfs", "/etc/crowdsec:rw,nosuid,nodev,size=64m,uid=65532,gid=65532,mode=0750",
-    "--tmpfs", "/var/lib/crowdsec/data:rw,nosuid,nodev,size=128m,uid=65532,gid=65532,mode=0750",
+    "--tmpfs", "/tmp:rw,nosuid,nodev,size=16m,mode=1777",
+    "--tmpfs", "/etc/crowdsec:rw,nosuid,nodev,size=64m,mode=0777",
+    "--tmpfs", "/var/lib/crowdsec/data:rw,nosuid,nodev,size=128m,mode=0777",
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges",
     artifactImageId
