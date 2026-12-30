@@ -21,6 +21,11 @@ on:
         required: false
         default: main
         type: string
+      crowdsec_forge_ref:
+        description: Exact Forge commit to use for the CrowdSec full-Hub preload build
+        required: false
+        default: 00d180aa06d3b39ef982d41735ff62f75bdeddef
+        type: string
 
 permissions:
   contents: read
@@ -375,3 +380,44 @@ jobs:
             await rm(root, { recursive: true, force: true });
           }
           NODE
+
+
+  crowdsec-hub-preload-regression:
+    name: Build pinned CrowdSec and test the full Hub cache offline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CROWDSEC_FORGE_REF: \${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out exact Forge CrowdSec source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/forge
+          ref: \${{ env.CROWDSEC_FORGE_REF }}
+          path: forge-crowdsec
+          token: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Install rootless Podman test engine
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y podman jq curl
+          test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
+          docker version
+          docker buildx version
+          git --version
+
+      - name: Prepare Docker Buildx builder
+        run: |
+          set -euo pipefail
+          docker buildx create --name forge-crowdsec-hub-preload --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Build CrowdSec, preload all pinned Hub items, and test offline runtime
+        env:
+          FORGE_DIR: forge-crowdsec
+        run: bash .github/scripts/crowdsec-hub-preload-regression.sh
