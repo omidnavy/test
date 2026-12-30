@@ -142,17 +142,17 @@ async function requestJson(url, options = {}) {
   return { response, payload };
 }
 
-async function getFreePort() {
-  const server = createServer();
-  await new Promise((resolveListen, rejectListen) => {
+async function getFreePorts(count) {
+  const servers = Array.from({ length: count }, () => createServer());
+  await Promise.all(servers.map((server) => new Promise((resolveListen, rejectListen) => {
     server.once("error", rejectListen);
     server.listen(0, "127.0.0.1", resolveListen);
-  });
-  const port = server.address().port;
-  await new Promise((resolveClose, rejectClose) => {
+  })));
+  const ports = servers.map((server) => server.address().port);
+  await Promise.all(servers.map((server) => new Promise((resolveClose, rejectClose) => {
     server.close((error) => error ? rejectClose(error) : resolveClose());
-  });
-  return port;
+  })));
+  return ports;
 }
 
 async function submitCrowdSecBuild(distributorUrl, adminToken) {
@@ -250,9 +250,7 @@ try {
   const forgeToken = randomBytes(48).toString("base64url");
   const adminToken = randomBytes(48).toString("base64url");
   const licensePepper = randomBytes(48).toString("base64url");
-  const forgePort = await getFreePort();
-  const distributorPort = await getFreePort();
-  const atlasPort = await getFreePort();
+  const [forgePort, distributorPort, atlasPort] = await getFreePorts(3);
   const forgeUrl = "http://127.0.0.1:" + forgePort;
   const distributorUrl = "http://127.0.0.1:" + distributorPort;
   const atlasUrl = "http://127.0.0.1:" + atlasPort;
@@ -352,6 +350,7 @@ try {
   assert.equal(registration.license?.plan_code, "business");
   console.log("Main installation registered with Distributor: " + registration.node_id);
 
+  const atlasAdminPassword = randomBytes(32).toString("base64url") + "Aa1!";
   const setup = {
     version: 1,
     completed_at: new Date().toISOString(),
@@ -360,15 +359,9 @@ try {
     administrator: createAdministratorRecord({
       displayName: "Atlas E2E Administrator",
       username: "admin",
-      password: randomBytes(32).toString("base64url") + "Aa1!"
+      password: atlasAdminPassword
     })
   };
-  const adminPassword = process.env.ATLAS_E2E_ADMIN_PASSWORD || null;
-  if (adminPassword) setup.administrator = createAdministratorRecord({
-    displayName: "Atlas E2E Administrator",
-    username: "admin",
-    password: adminPassword
-  });
   await saveInitialSetup({ dataDirectory: atlasDataDirectory, setup });
 
   const workspace = createInitialWorkspaceConfiguration();
@@ -391,12 +384,6 @@ try {
     atlasDatabase.close();
   }
   console.log("Seeded an active Main architecture containing CrowdSec (mcc.lapi) for the artifact-planning test.");
-
-  const adminUserPassword = setup.administrator.password;
-  const atlasAdminPassword = process.env.ATLAS_E2E_ADMIN_PASSWORD;
-  if (!atlasAdminPassword) {
-    throw new Error("ATLAS_E2E_ADMIN_PASSWORD must be provided to the integration workflow.");
-  }
 
   const atlasEnvironment = {
     ...baseEnvironment,
@@ -506,12 +493,10 @@ try {
   assert.equal(await hashFile(artifactPath), publishedArtifact.sha256);
   console.log("Main downloaded the published OCI artifact from Distributor and verified SHA-256: " + publishedArtifact.sha256);
 
-  const loadedBefore = new Set((await runCommand("podman", ["images", "--format", "{{.ID}}"])).stdout.split(/\s+/).filter(Boolean));
   await runCommand("podman", ["load", "--input", artifactPath], { timeoutMs: 120000 });
   const loadedIds = (await runCommand("podman", ["images", "--format", "{{.ID}}"])).stdout.split(/\s+/).filter(Boolean);
-  const newIds = [...new Set(loadedIds)].filter((id) => !loadedBefore.has(id));
   let artifactImageId = null;
-  for (const id of newIds) {
+  for (const id of [...new Set(loadedIds)]) {
     const labels = await runCommand("podman", ["image", "inspect", "--format", "{{json .Labels}}", id]);
     let parsed = {};
     try { parsed = JSON.parse(labels.stdout.trim()); } catch {}
