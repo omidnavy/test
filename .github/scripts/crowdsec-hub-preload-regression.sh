@@ -2,6 +2,17 @@
 set -Eeuo pipefail
 
 FORGE_DIR="${FORGE_DIR:-forge-crowdsec}"
+if [ ! -d "$FORGE_DIR/.git" ]; then
+  : "\${TEST_SOURCE_READ_TOKEN:?TEST_SOURCE_READ_TOKEN is required to fetch the private Forge revision}"
+  mkdir -p "$(dirname "$FORGE_DIR")"
+  git init "$FORGE_DIR"
+  git -C "$FORGE_DIR" remote add origin https://github.com/omidnavy/forge.git
+  git_auth="$(printf 'x-access-token:%s' "$TEST_SOURCE_READ_TOKEN" | base64 -w0)"
+  git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $git_auth" \
+    -C "$FORGE_DIR" fetch --no-tags --depth=1 origin "$CROWDSEC_FORGE_REF"
+  git -C "$FORGE_DIR" checkout --detach FETCH_HEAD
+  unset TEST_SOURCE_READ_TOKEN git_auth
+fi
 WORK_DIR="${RUNNER_TEMP:-/tmp}/crowdsec-hub-preload-regression"
 PLATFORM="linux/amd64"
 BUILD_JOBS="4"
