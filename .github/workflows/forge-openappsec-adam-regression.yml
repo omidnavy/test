@@ -83,6 +83,9 @@ jobs:
             test -x /usr/local/sbin/forge-activate-crowdsec
             test -x /usr/local/bin/yq
             test -e /lib/ld-musl-x86_64.so.1
+            LD_LIBRARY_PATH=/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service
+            LD_LIBRARY_PATH=/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
+            LD_LIBRARY_PATH=/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /usr/lib/cpnano/libagent_external_sdk.so
             test -s /etc/cp/conf/agent-intelligence/agent-intelligence.policy
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
