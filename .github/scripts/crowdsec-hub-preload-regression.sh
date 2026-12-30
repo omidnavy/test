@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-FORGE_DIR="\${FORGE_DIR:-forge-crowdsec}"
+FORGE_DIR="${FORGE_DIR:-forge-crowdsec}"
 ROOT="$(pwd)"
-WORK_DIR="\${RUNNER_TEMP:-/tmp}/crowdsec-hub-preload-regression"
+WORK_DIR="${RUNNER_TEMP:-/tmp}/crowdsec-hub-preload-regression"
 PLATFORM="linux/amd64"
 BUILD_JOBS="4"
 
@@ -22,7 +22,7 @@ rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR"
 
 cleanup() {
-  if [ -n "\${CONTAINER_NAME:-}" ]; then
+  if [ -n "${CONTAINER_NAME:-}" ]; then
     podman rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
   fi
 }
@@ -169,19 +169,19 @@ docker buildx build \
   --progress=plain \
   --load \
   --platform "$PLATFORM" \
-  "\${build_args[@]}" \
+  "${build_args[@]}" \
   --target artifact \
   --tag "$CROWDSEC_ARTIFACT_IMAGE" \
   --file "$FORGE_DIR/products/crowdsec/Containerfile" \
   "$FORGE_DIR/products/crowdsec/" 2>&1 | tee "$WORK_DIR/crowdsec-artifact-build.log"
 
-PRELOAD_SUMMARY="$(grep -E 'Pre-downloaded [0-9]+ CrowdSec Hub item\\(s\\) across [0-9]+ item type\\(s\\); none were installed\\.' "$WORK_DIR/crowdsec-artifact-build.log" | tail -n 1 || true)"
+PRELOAD_SUMMARY="$(grep -E 'Pre-downloaded [0-9]+ CrowdSec Hub item\(s\) across [0-9]+ item type\(s\); none were installed\\.' "$WORK_DIR/crowdsec-artifact-build.log" | tail -n 1 || true)"
 if [ -z "$PRELOAD_SUMMARY" ]; then
   echo "The CrowdSec build did not report a successful full Hub download-only preload." >&2
   exit 1
 fi
-PRELOADED_ITEM_COUNT="$(printf '%s\n' "$PRELOAD_SUMMARY" | sed -E 's/.*Pre-downloaded ([0-9]+) CrowdSec Hub item.*/\\1/')"
-PRELOADED_TYPE_COUNT="$(printf '%s\n' "$PRELOAD_SUMMARY" | sed -E 's/.* across ([0-9]+) item type.*/\\1/')"
+PRELOADED_ITEM_COUNT="$(printf '%s\n' "$PRELOAD_SUMMARY" | sed -E 's/.*Pre-downloaded ([0-9]+) CrowdSec Hub item.*/\1/')"
+PRELOADED_TYPE_COUNT="$(printf '%s\n' "$PRELOAD_SUMMARY" | sed -E 's/.* across ([0-9]+) item type.*/\1/')"
 test "$PRELOADED_ITEM_COUNT" -gt 0
 test "$PRELOADED_TYPE_COUNT" -gt 0
 echo "$PRELOAD_SUMMARY"
@@ -225,7 +225,7 @@ docker buildx build \
   --progress=plain \
   --load \
   --platform "$PLATFORM" \
-  "\${build_args[@]}" \
+  "${build_args[@]}" \
   --target runtime \
   --tag "$CROWDSEC_RUNTIME_IMAGE" \
   --file "$FORGE_DIR/products/crowdsec/Containerfile" \
