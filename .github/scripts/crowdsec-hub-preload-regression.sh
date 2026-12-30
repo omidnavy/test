@@ -105,7 +105,7 @@ docker buildx build \
 
 RE2_BUILD_CONTEXT="$WORK_DIR/re2-provider-context"
 mkdir -p "$RE2_BUILD_CONTEXT/opt/forge/licenses/re2" "$RE2_BUILD_CONTEXT/opt/forge"
-RE2_CONTAINER="$(docker create "$RE2_PROVIDER_REF")"
+RE2_CONTAINER="$(docker create "$RE2_PROVIDER_REF" /bin/true)"
 docker cp "$RE2_CONTAINER:/opt/forge/artifacts/development/." "$RE2_BUILD_CONTEXT/"
 docker cp "$RE2_CONTAINER:/opt/forge/metadata.json" "$RE2_BUILD_CONTEXT/opt/forge/metadata.json"
 docker cp "$RE2_CONTAINER:/opt/forge/licenses/re2/." "$RE2_BUILD_CONTEXT/opt/forge/licenses/re2/"
@@ -203,7 +203,7 @@ test "$PRELOADED_TYPE_COUNT" -gt 0
 echo "$PRELOAD_SUMMARY"
 
 # Inspect the actual artifact filesystem, not just the build log or metadata.
-ARTIFACT_CONTAINER="$(docker create "$CROWDSEC_ARTIFACT_IMAGE")"
+ARTIFACT_CONTAINER="$(docker create "$CROWDSEC_ARTIFACT_IMAGE" /bin/true)"
 ARTIFACT_METADATA="$WORK_DIR/crowdsec-metadata.json"
 HUB_CACHE="$WORK_DIR/hub-cache"
 HUB_DATA="$WORK_DIR/hub-data"
