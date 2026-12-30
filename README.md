@@ -4,7 +4,7 @@
 
 The Forge–Distributor regression pins the CrowdSec offline-cache candidate at
 `956825821120c8241741bd6c5df7976b17936432` and Distributor `main` at
-`bda7ec5207b12dd9fadf61b81bf1763a602602e1`. Its Forge catalogue assertions
+`0c639617cdfdbaaec57e04f63fb5872cd318d984`. Its Forge catalogue assertions
 expect 23 versioned products and the workflows use Node.js 26.15.1.
 
 
