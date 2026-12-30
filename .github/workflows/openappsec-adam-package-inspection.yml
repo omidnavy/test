@@ -1,0 +1,142 @@
+name: Inspect pinned open-appsec Adam packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/openappsec-adam-package-inspection.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openappsec-adam-package-inspection
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    name: Extract both packages without running installers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENAPPSEC_REPOSITORY: https://github.com/openappsec/openappsec.git
+      OPENAPPSEC_COMMIT: c737e255c5f0c520cee99ab6b6df51c5f4e355a2
+    steps:
+      - name: Check out test harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch exact upstream source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --quiet openappsec
+          git -C openappsec remote add origin "$OPENAPPSEC_REPOSITORY"
+          git -C openappsec fetch --quiet --depth=1 origin "$OPENAPPSEC_COMMIT"
+          git -C openappsec checkout --quiet --detach FETCH_HEAD
+          test "$(git -C openappsec rev-parse HEAD)" = "$OPENAPPSEC_COMMIT"
+
+      - name: Extract Makeself payloads without executing embedded installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends file binutils
+          mkdir -p "$RUNNER_TEMP/adam-inspection"
+          for package in install-cp-agent-intelligence-service.sh install-cp-crowdsec-aux.sh; do
+            source="openappsec/build_system/docker/$package"
+            test -s "$source"
+            sha256sum "$source"
+            sh "$source" --version
+            sh "$source" --check
+            destination="$RUNNER_TEMP/adam-inspection/${package%.sh}"
+            sudo mkdir -p "$destination"
+            sudo sh "$source" --noexec --target "$destination" --noprogress --nox11
+            test -n "$(find "$destination" -type f -print -quit)"
+            sudo chown -R "$USER":"$USER" "$destination"
+          done
+
+      - name: Produce a sanitized package and licensing report
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/adam-inspection/report"
+          mkdir -p "$report"
+          python3 - "$RUNNER_TEMP/adam-inspection" "$report" "$OPENAPPSEC_COMMIT" <<'PY'
+          import hashlib
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+          report = pathlib.Path(sys.argv[2])
+          commit = sys.argv[3]
+          output = []
+
+          def run(*args):
+              result = subprocess.run(args, text=True, capture_output=True, check=False)
+              return (result.stdout + result.stderr).strip()
+
+          output += [
+              "# Pinned open-appsec Adam package inspection",
+              "",
+              f"- Upstream commit: `{commit}`",
+              "- Extraction: Makeself `--noexec`; embedded install scripts were not run.",
+              "- Raw payloads and unredacted configuration are intentionally excluded from this report artifact.",
+              "",
+          ]
+
+          for package_dir in sorted(p for p in root.iterdir() if p.is_dir() and p.name != "report"):
+              output += [f"## {package_dir.name}", ""]
+              files = sorted(p for p in package_dir.rglob("*") if p.is_file())
+              output += [f"- Files: {len(files)}", ""]
+              for path in files:
+                  rel = path.relative_to(package_dir)
+                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                  kind = run("file", "-b", str(path))
+                  output.append(f"- `{rel}` — {path.stat().st_size} bytes — SHA-256 `{digest}` — {kind}")
+              binaries = [p for p in files if os.access(p, os.X_OK) or run("file", "-b", str(p)).startswith("ELF")]
+              for binary in binaries:
+                  output += ["", f"### ELF details: `{binary.relative_to(package_dir)}`", ""]
+                  output.append("```text")
+                  output.append(run("readelf", "-h", str(binary)))
+                  output.append(run("readelf", "-l", str(binary)))
+                  output.append(run("readelf", "-d", str(binary)))
+                  output.append("```")
+              licenses = [p for p in files if re.search(r"(^|/)(license|copying|notice|eula)(\.|$)", p.as_posix(), re.I)]
+              output += ["", "### Packaged licensing notices", ""]
+              if licenses:
+                  output += [f"- `{p.relative_to(package_dir)}`" for p in licenses]
+              else:
+                  output.append("- No explicit license / notice / EULA file found in this extracted payload.")
+              output += ["", "### Sanitized configuration inventory", ""]
+              configs = [p for p in files if p.suffix.lower() in {".yaml", ".yml", ".json", ".cfg", ".conf"}]
+              if not configs:
+                  output.append("- No configuration files found.")
+              for path in configs:
+                  output.append(f"- `{path.relative_to(package_dir)}`")
+                  if path.suffix.lower() in {".yaml", ".yml"} and "bootstrap" in path.name.lower():
+                      lines = path.read_text(errors="replace").splitlines()
+                      for line in lines:
+                          if re.match(r"\s*(data|tenantId|sourceId)\s*:", line, re.I):
+                              key = line.split(":", 1)[0]
+                              output.append(f"  - `{key}: [REDACTED]`")
+                          else:
+                              output.append(f"  - `{line[:240]}`")
+
+          (report / "package-inspection.md").write_text("\n".join(output) + "\n")
+          PY
+          find "$RUNNER_TEMP/adam-inspection" -type f -printf '%P\n' | sort > "$report/extracted-file-paths.txt"
+          cd "$report"
+          sha256sum package-inspection.md extracted-file-paths.txt > SHA256SUMS
+
+      - name: Upload sanitized inspection report only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openappsec-adam-package-report
+          path: |
+            ${{ runner.temp }}/adam-inspection/report/
+          if-no-files-found: error
+          retention-days: 7
