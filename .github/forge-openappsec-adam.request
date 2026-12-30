@@ -1,14 +1,14 @@
-Build and test Forge main commit 6a932236f511cde238c33f937632bb69dc0a07f5 with the current Adam regression workflow.
+Build and test this exact Forge main commit: c7cd3b82c0aa84ff035fe1455ef6f1e6b791f0a5
 
 Required acceptance gates:
 - Verify the pinned Agent Intelligence and CrowdSec Auxiliary Makeself archive hashes and all critical payload/configuration hashes (all must be exactly 64 lowercase hex characters).
 - Build the real linux/amd64 open-appsec Agent OCI runtime image.
 - Confirm vendor Agent Intelligence async-child identity is preserved unchanged.
-- Confirm Adam auxiliary identity and CrowdSec API key are blank in both duplicate CrowdSec config copies.
+- Confirm Adam auxiliary identity and CrowdSec API key are blank in the single CrowdSec bootstrap template at /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml.
 - Resolve musl dependencies for Redis, Intel, Adam, and external SDK.
 - Smoke-test the real Standalone Agent entrypoint with Adam disabled: core watchdog/HTTP handler start, Adam/Intel/Redis remain unregistered and stopped, and the watchdog uses the isolated musl runtime patch.
 - Start bundled Redis with RediSearch and RedisJSON modules.
-- Test default-disabled, fail-fast when enabled without a secret, enabled with a temporary CI-only bouncer key, and disabled-again behavior.
-- Confirm Adam's generated auxiliary tenant/source IDs persist and reach both CrowdSec config copies.
-- Confirm disable clears the key from both runtime CrowdSec config copies.
+- Test default-disabled, fail-fast when enabled without a secret, enabled with a temporary CI-only bouncer key, idempotent unregister-before-register, and disabled-again behavior.
+- Confirm Adam's generated auxiliary tenant/source IDs persist and reach the single CrowdSec bootstrap config.
+- Confirm disable clears the key from the CrowdSec runtime bootstrap config.
 - Do not claim a live CrowdSec LAPI decision-stream pass or redistribution clearance from these local activation tests.
