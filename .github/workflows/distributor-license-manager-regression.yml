@@ -11,7 +11,7 @@ on:
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: 7441e2a59fb614e5491fae98978b9c41154a6ed4
+        default: bbe14115aeaba23a0beaafbae54d97734cd6e9bc
         type: string
 
 permissions:
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || '7441e2a59fb614e5491fae98978b9c41154a6ed4' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'bbe14115aeaba23a0beaafbae54d97734cd6e9bc' }}
 
 jobs:
   distributor-license-manager:
