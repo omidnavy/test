@@ -95,6 +95,7 @@ jobs:
             LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /usr/lib/cpnano/libagent_external_sdk.so
             test -s /etc/cp/agentIntelligence/configs/agent-intelligence.policy
             test -d /etc/cp/crowdsecAux/state
+            yq eval -e ".asyncChild.localIdentity.tenantId == \"\" and .asyncChild.localIdentity.sourceId == \"\"" /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml >/dev/null
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
@@ -162,6 +163,10 @@ jobs:
           test "$(stat -c "%a" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml)" = 600
           test "$(stat -c "%a" /etc/cp/crowdsecAux/state/tenant-id)" = 600
           test "$(stat -c "%a" /etc/cp/crowdsecAux/state/source-id)" = 600
+          tenant_id="$(cat /etc/cp/crowdsecAux/state/tenant-id)"
+          source_id="$(cat /etc/cp/crowdsecAux/state/source-id)"
+          yq eval -e ".auxiliary.tenantId == \"$tenant_id\" and .auxiliary.sourceId == \"$source_id\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
+          yq eval -e ".asyncChild.localIdentity.tenantId == \"$tenant_id\" and .asyncChild.localIdentity.sourceId == \"$source_id\"" /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml >/dev/null
           cmp /etc/cp/agentIntelligence/configs/agent-intelligence.policy /etc/cp/conf/agent-intelligence/agent-intelligence.policy
           test "$(stat -c "%a" /etc/cp/conf/agent-intelligence/agent-intelligence.policy)" = 600
 
