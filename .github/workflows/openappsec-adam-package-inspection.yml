@@ -104,6 +104,11 @@ jobs:
                   output.append(run("readelf", "-h", str(binary)))
                   output.append(run("readelf", "-l", str(binary)))
                   output.append(run("readelf", "-d", str(binary)))
+                  marker = run("strings", str(binary))
+                  selected = [value.strip() for value in marker.splitlines()
+                              if re.search(r"(redis server v|redis_version|redisearch|redisjson|module version)", value, re.I)]
+                  if selected:
+                      output.append("Version markers: " + "; ".join(selected[:12]))
                   output.append("```")
               licenses = [p for p in files if re.search(r"(^|/)(license|copying|notice|eula)(\.|$)", p.as_posix(), re.I)]
               output += ["", "### Packaged licensing notices", ""]
@@ -157,3 +162,18 @@ jobs:
             ${{ runner.temp }}/adam-inspection/report/
           if-no-files-found: error
           retention-days: 7
+
+          for package_name in ("install-cp-agent-intelligence-service", "install-cp-crowdsec-aux"):
+              package_dir = root / package_name
+              for relative in (
+                  "cp-nano-agent-intelligence-service.cfg",
+                  "redis-server.cfg",
+                  "app/redis/redis.conf",
+                  "cp-nano-crowdsec-aux.cfg",
+              ):
+                  source = package_dir / relative
+                  if source.is_file():
+                      destination = report / (package_name + "--" + pathlib.Path(relative).name)
+                      config_text = source.read_text(errors="replace")
+                      config_text = re.sub(r"(?im)^(\\s*(?:password|api.?key|secret|token|tenant.?id|source.?id)\\s*[:=]).*$", r"\\1 [REDACTED]", config_text)
+                      destination.write_text(config_text)
