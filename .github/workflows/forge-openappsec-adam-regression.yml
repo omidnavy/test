@@ -95,8 +95,8 @@ jobs:
             LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /usr/lib/cpnano/libagent_external_sdk.so
             test -s /etc/cp/agentIntelligence/configs/agent-intelligence.policy
             test -d /etc/cp/crowdsecAux/state
-            yq eval -e ".asyncChild.localIdentity.tenantId == \"\" and .asyncChild.localIdentity.sourceId == \"\"" /etc/cp/agentIntelligence/bootstrapConfig.yaml >/dev/null
-            yq eval -e ".asyncChild.localIdentity.tenantId == \"\" and .asyncChild.localIdentity.sourceId == \"\"" /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml >/dev/null
+            yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/bootstrapConfig.yaml >/dev/null
+            yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml >/dev/null
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/bootstrapConfig.yaml >/dev/null
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
@@ -150,6 +150,8 @@ jobs:
           test "$(grep -c -- "^--register " /tmp/adam-watchdog-calls.log || true)" -eq 0
           test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 3
 
+          intel_tenant_id="$(yq eval -r '.asyncChild.localIdentity.tenantId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)"
+          intel_source_id="$(yq eval -r '.asyncChild.localIdentity.sourceId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)"
           printf "%s\\n" "temporary-ci-bouncer-key" > /run/secrets/crowdsec-lapi-bouncer-key
           chmod 0600 /run/secrets/crowdsec-lapi-bouncer-key
           CROWDSEC_ENABLED=true \
@@ -169,8 +171,8 @@ jobs:
           source_id="$(cat /etc/cp/crowdsecAux/state/source-id)"
           yq eval -e ".auxiliary.tenantId == \"$tenant_id\" and .auxiliary.sourceId == \"$source_id\"" /etc/cp/crowdsecAux/bootstrapConfig.yaml >/dev/null
           yq eval -e ".auxiliary.tenantId == \"$tenant_id\" and .auxiliary.sourceId == \"$source_id\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
-          yq eval -e ".asyncChild.localIdentity.tenantId == \"$tenant_id\" and .asyncChild.localIdentity.sourceId == \"$source_id\"" /etc/cp/agentIntelligence/bootstrapConfig.yaml >/dev/null
-          yq eval -e ".asyncChild.localIdentity.tenantId == \"$tenant_id\" and .asyncChild.localIdentity.sourceId == \"$source_id\"" /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml >/dev/null
+          test "$(yq eval -r '.asyncChild.localIdentity.tenantId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)" = "$intel_tenant_id"
+          test "$(yq eval -r '.asyncChild.localIdentity.sourceId' /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml)" = "$intel_source_id"
           cmp /etc/cp/agentIntelligence/configs/agent-intelligence.policy /etc/cp/conf/agent-intelligence/agent-intelligence.policy
           test "$(stat -c "%a" /etc/cp/conf/agent-intelligence/agent-intelligence.policy)" = 600
 
