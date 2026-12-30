@@ -34,7 +34,7 @@ on:
       atlas_ref:
         description: Exact System Atlas revision for the Main-to-Agent artifact test
         required: false
-        default: deff5c088fac6ae2254f20876e388c0923676cf2
+        default: de8e39ee4e324c10e9ebee2f7465f6517c1eb729
         type: string
 
 permissions:
@@ -400,7 +400,7 @@ jobs:
     env:
       SYSTEM_ATLAS_FORGE_REF: ${{ github.event.inputs.crowdsec_forge_ref || '956825821120c8241741bd6c5df7976b17936432' }}
       SYSTEM_ATLAS_DISTRIBUTOR_REF: ${{ github.event.inputs.system_distributor_ref || '3aebc9e1066676bc0557a0f1c5af0fea4e62c0a9' }}
-      SYSTEM_ATLAS_ATLAS_REF: ${{ github.event.inputs.atlas_ref || 'deff5c088fac6ae2254f20876e388c0923676cf2' }}
+      SYSTEM_ATLAS_ATLAS_REF: ${{ github.event.inputs.atlas_ref || 'de8e39ee4e324c10e9ebee2f7465f6517c1eb729' }}
     steps:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
