@@ -14,12 +14,12 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: main
+        default: 956825821120c8241741bd6c5df7976b17936432
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: main
+        default: bda7ec5207b12dd9fadf61b81bf1763a602602e1
         type: string
 
 permissions:
@@ -30,8 +30,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || 'feat/podman-host-runtime' }}
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'feat/host-runtime-artifacts' }}
+  FORGE_REF: ${{ inputs.forge_ref || '956825821120c8241741bd6c5df7976b17936432' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'bda7ec5207b12dd9fadf61b81bf1763a602602e1' }}
 
 jobs:
   forge-checks:
@@ -51,10 +51,10 @@ jobs:
           token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
-      - name: Set up Node.js 26.15.0
+      - name: Set up Node.js 26.15.1
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
           package-manager-cache: false
 
       - name: Install Forge application dependencies
@@ -70,8 +70,8 @@ jobs:
           import { loadProductCatalogue } from './forge/forge-app/src/catalogue.js';
 
           const catalogue = await loadProductCatalogue();
-          assert.equal(catalogue.total, 24, 'expected all 24 reference products');
-          assert.equal(catalogue.manifestCount, 24, 'every product must have product.json');
+          assert.equal(catalogue.total, 23, 'expected all 23 reference products');
+          assert.equal(catalogue.manifestCount, 23, 'every product must have product.json');
           assert.equal(catalogue.invalidCount, 0, 'all product manifests and recipes must be valid');
 
           for (const product of catalogue.products) {
@@ -107,10 +107,10 @@ jobs:
           token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
-      - name: Set up Node.js 26.15.0
+      - name: Set up Node.js 26.15.1
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
           package-manager-cache: false
 
       - name: Install Distributor dependencies
@@ -148,10 +148,10 @@ jobs:
           token: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
           persist-credentials: false
 
-      - name: Set up Node.js 26.15.0
+      - name: Set up Node.js 26.15.1
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
           package-manager-cache: false
 
       - name: Install application dependencies
@@ -318,7 +318,7 @@ jobs:
             assert.equal(catalogueResult.body.build_supervision_ready, true);
             assert.equal(catalogueResult.body.release_trust_configured, true);
             assert.equal(catalogueResult.body.release_key_id_matches, true);
-            assert.equal(catalogueResult.body.catalogue.total, 24);
+            assert.equal(catalogueResult.body.catalogue.total, 23);
             assert.equal(catalogueResult.body.catalogue.unbuildable_count, 0);
 
             const haproxy = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'haproxy');
