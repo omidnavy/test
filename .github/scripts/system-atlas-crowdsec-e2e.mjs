@@ -322,6 +322,7 @@ try {
   assert.ok(publishedArtifact.size_bytes > 0);
   console.log("Distributor catalogue exposes CrowdSec OCI " + publishedArtifact.sha256);
 
+  await mkdir(atlasDataDirectory, { recursive: true, mode: 0o700 });
   const issued = await requestJson(distributorUrl + "/v1/admin/licenses", {
     method: "POST",
     headers: {
@@ -541,8 +542,8 @@ try {
     "USER 65532:65532",
     "WORKDIR /",
     "STOPSIGNAL SIGTERM",
-    "ENTRYPOINT [\\"/usr/local/bin/forge-crowdsec-entrypoint\\"]",
-    "CMD [\\"-no-capi\\", \\"-c\\", \\"/etc/crowdsec/config.yaml\\"]",
+    'ENTRYPOINT ["/usr/local/bin/forge-crowdsec-entrypoint"]',
+    'CMD ["-no-capi", "-c", "/etc/crowdsec/config.yaml"]',
     ""
   ].join("\n");
   await writeFile(join(runtimeContext, "Containerfile"), containerfile, "utf8");
