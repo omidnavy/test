@@ -24,7 +24,7 @@ on:
       crowdsec_forge_ref:
         description: Exact Forge commit to use for the CrowdSec full-Hub preload build
         required: false
-        default: 00d180aa06d3b39ef982d41735ff62f75bdeddef
+        default: 5b9dc0bc54d1ca5c702d76c9d173be9109cb45d2
         type: string
       system_distributor_ref:
         description: Exact Distributor revision for the Main-to-Agent artifact test
@@ -398,7 +398,7 @@ jobs:
     needs: [forge-checks, distributor-checks]
     timeout-minutes: 180
     env:
-      SYSTEM_ATLAS_FORGE_REF: ${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
+      SYSTEM_ATLAS_FORGE_REF: ${{ github.event.inputs.crowdsec_forge_ref || '5b9dc0bc54d1ca5c702d76c9d173be9109cb45d2' }}
       SYSTEM_ATLAS_DISTRIBUTOR_REF: ${{ github.event.inputs.system_distributor_ref || '3aebc9e1066676bc0557a0f1c5af0fea4e62c0a9' }}
       SYSTEM_ATLAS_ATLAS_REF: ${{ github.event.inputs.atlas_ref || 'd6fedc31ee2a3ebd3aa66f51cc14ca470900a39e' }}
     steps:
