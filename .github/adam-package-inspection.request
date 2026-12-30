@@ -1,1 +1,10 @@
-Inspect the two pinned open-appsec Makeself packages without executing their embedded installers. Reports must be sanitized and must not contain binary payloads or credentials.
+Re-inspect pinned open-appsec source commit c737e255c5f0c520cee99ab6b6df51c5f4e355a2.
+
+Extract both installer packages with Makeself --noexec only. Publish a sanitized inspection artifact that includes:
+- Both package installer scripts as readable source files (do not execute them).
+- The CrowdSec Auxiliary installer destination paths and configuration locations.
+- The Agent Intelligence installer destination paths and config locations.
+- Redis server, Redis CLI, Redis config, RediSearch and RedisJSON file locations.
+- Sanitized service .cfg contents and YAML bootstrap config with any API keys/passwords/tokens/tenant/source IDs redacted.
+- ELF dependency reports and package notices.
+Do not upload raw binaries or unredacted vendor bootstrap configs.
