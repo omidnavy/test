@@ -26,6 +26,16 @@ on:
         required: false
         default: 00d180aa06d3b39ef982d41735ff62f75bdeddef
         type: string
+      system_distributor_ref:
+        description: Exact Distributor revision for the Main-to-Agent artifact test
+        required: false
+        default: 3aebc9e1066676bc0557a0f1c5af0fea4e62c0a9
+        type: string
+      atlas_ref:
+        description: Exact System Atlas revision for the Main-to-Agent artifact test
+        required: false
+        default: d6fedc31ee2a3ebd3aa66f51cc14ca470900a39e
+        type: string
 
 permissions:
   contents: read
@@ -382,34 +392,88 @@ jobs:
           NODE
 
 
-  crowdsec-hub-preload-regression:
-    name: Build pinned CrowdSec and test the full Hub cache offline
+  system-atlas-crowdsec-e2e:
+    name: Distributor → Forge → Main Agent → verified OCI download → offline CrowdSec
     runs-on: ubuntu-24.04
+    needs: [forge-checks, distributor-checks]
     timeout-minutes: 180
     env:
-      CROWDSEC_FORGE_REF: ${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
+      SYSTEM_ATLAS_FORGE_REF: \${{ github.event.inputs.crowdsec_forge_ref || '00d180aa06d3b39ef982d41735ff62f75bdeddef' }}
+      SYSTEM_ATLAS_DISTRIBUTOR_REF: \${{ github.event.inputs.system_distributor_ref || '3aebc9e1066676bc0557a0f1c5af0fea4e62c0a9' }}
+      SYSTEM_ATLAS_ATLAS_REF: \${{ github.event.inputs.atlas_ref || 'd6fedc31ee2a3ebd3aa66f51cc14ca470900a39e' }}
     steps:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install rootless Podman test engine
+      - name: Check out exact Distributor source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/distributor
+          ref: \${{ env.SYSTEM_ATLAS_DISTRIBUTOR_REF }}
+          path: distributor
+          token: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Check out exact System Atlas source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: omidnavy/system-atlas
+          ref: \${{ env.SYSTEM_ATLAS_ATLAS_REF }}
+          path: system-atlas
+          token: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Node.js 26.15.1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+
+      - name: Install rootless Podman
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y podman jq curl
+          sudo apt-get install -y podman
+          podman --version
           test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
-          docker version
-          docker buildx version
-          git --version
 
-      - name: Prepare Docker Buildx builder
+      # GitHub checkout's refspec handling fails for this private commit because
+      # the SHA begins with "00". Fetch the exact object directly and verify it.
+      - name: Check out exact Forge CrowdSec source
+        env:
+          TEST_SOURCE_READ_TOKEN: \${{ secrets.TEST_SOURCE_READ_TOKEN }}
         run: |
           set -euo pipefail
-          docker buildx create --name forge-crowdsec-hub-preload --driver docker-container --use
-          docker buildx inspect --bootstrap
+          mkdir -p forge-crowdsec
+          git -C forge-crowdsec init
+          git -C forge-crowdsec remote add origin https://github.com/omidnavy/forge.git
+          git_auth="$(printf 'x-access-token:%s' "$TEST_SOURCE_READ_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $git_auth" \
+            -C forge-crowdsec fetch --no-tags --depth=1 origin "$SYSTEM_ATLAS_FORGE_REF"
+          git -C forge-crowdsec checkout --detach FETCH_HEAD
+          test "$(git -C forge-crowdsec rev-parse HEAD)" = "$SYSTEM_ATLAS_FORGE_REF"
+          unset TEST_SOURCE_READ_TOKEN git_auth
 
-      - name: Build CrowdSec, preload all pinned Hub items, and test offline runtime
+      - name: Install Forge, Distributor and System Atlas dependencies
+        run: |
+          set -euo pipefail
+          npm install --prefix forge-crowdsec/forge-app --no-audit --no-fund
+          npm install --prefix distributor --no-audit --no-fund
+          npm install --prefix system-atlas --no-audit --no-fund
+
+      - name: Build System Atlas frontend
+        working-directory: system-atlas
+        run: npm run build
+
+      - name: Check integrated test script syntax
+        run: node --check .github/scripts/system-atlas-crowdsec-e2e.mjs
+
+      - name: Run Distributor → Forge → Main Agent → artifact download → offline CrowdSec test
         env:
           FORGE_DIR: forge-crowdsec
-          TEST_SOURCE_READ_TOKEN: ${{ secrets.TEST_SOURCE_READ_TOKEN }}
-        run: bash .github/scripts/crowdsec-hub-preload-regression.sh
+          DISTRIBUTOR_DIR: distributor
+          ATLAS_DIR: system-atlas
+          FORGE_EXPECTED_SHA: \${{ env.SYSTEM_ATLAS_FORGE_REF }}
+          DISTRIBUTOR_EXPECTED_SHA: \${{ env.SYSTEM_ATLAS_DISTRIBUTOR_REF }}
+          ATLAS_EXPECTED_SHA: \${{ env.SYSTEM_ATLAS_ATLAS_REF }}
+        run: node .github/scripts/system-atlas-crowdsec-e2e.mjs
