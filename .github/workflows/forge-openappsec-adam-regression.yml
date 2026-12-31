@@ -207,8 +207,11 @@ jobs:
             /etc/cp/agentIntelligence/redis/redis-server --version
             /etc/cp/agentIntelligence/redis/redis-cli --version
             mkdir -p /tmp/adam-redis-test
+            redis_log=/tmp/adam-redis-test/redis.log
+            test -s /etc/cp/agentIntelligence/redis/redis.conf
             /etc/cp/agentIntelligence/redis/redis-server /etc/cp/agentIntelligence/redis/redis.conf \
-              --daemonize yes --pidfile /tmp/adam-redis-test/redis.pid --dir /tmp/adam-redis-test
+              --daemonize yes --pidfile /tmp/adam-redis-test/redis.pid --dir /tmp/adam-redis-test \
+              --logfile "$redis_log"
             cleanup() { /etc/cp/agentIntelligence/redis/redis-cli -p 4444 shutdown nosave >/dev/null 2>&1 || true; }
             trap cleanup EXIT
             ready=false
@@ -216,7 +219,14 @@ jobs:
               if /etc/cp/agentIntelligence/redis/redis-cli -p 4444 ping 2>/dev/null | grep -Fxq PONG; then ready=true; break; fi
               sleep 1
             done
-            test "$ready" = true
+            if [ "$ready" != true ]; then
+              echo "Bundled Redis did not become ready on port 4444; startup log follows:" >&2
+              if [ -s "$redis_log" ]; then cat "$redis_log" >&2; else echo "Redis produced no logfile." >&2; fi
+              echo "Redis process and configuration diagnostics:" >&2
+              ps -ef | grep '[r]edis-server' >&2 || true
+              grep -E '^(port|bind|daemonize|loadmodule|dir|logfile|unixsocket|requirepass)' /etc/cp/agentIntelligence/redis/redis.conf >&2 || true
+              exit 1
+            fi
             modules="$(/etc/cp/agentIntelligence/redis/redis-cli -p 4444 MODULE LIST)"
             grep -qi "search" <<< "$modules"
             grep -qi "ReJSON" <<< "$modules"
