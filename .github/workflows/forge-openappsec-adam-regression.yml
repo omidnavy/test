@@ -141,7 +141,7 @@ jobs:
             test "${#crowdsec_configs[@]}" -gt 0
             for config in "${crowdsec_configs[@]}"; do
               yq eval -e ".crowdSec.api.url == \"\" and .crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" "$config" >/dev/null
-              test "$(stat -c \"%a\" "$config")" = 600
+              test "$(stat -c "%a" "$config")" = 600
             done
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
@@ -282,7 +282,7 @@ jobs:
           printf "%s\\n" "$registrations" | sed -n "3p" | grep -F "/etc/cp/crowdsecAux/cp-nano-crowdsec-aux"
           for config in "${crowdsec_configs[@]}"; do
             yq eval -e '.crowdSec.api.url == "http://127.0.0.1:8080/v1/decisions/stream" and .crowdSec.auth.data == "temporary-ci-bouncer-key"' "$config" >/dev/null
-            yq eval -e '.auxiliary.tenantId | length > 0 and .auxiliary.sourceId | length > 0' "$config" >/dev/null
+            yq eval -e '(.auxiliary.tenantId | length > 0) and (.auxiliary.sourceId | length > 0)' "$config" >/dev/null
             test "$(stat -c "%a" "$config")" = 600
           done
           test "$(stat -c "%a" /etc/cp/crowdsecAux/state/tenant-id)" = 600
