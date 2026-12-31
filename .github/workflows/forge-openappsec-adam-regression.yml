@@ -137,7 +137,12 @@ jobs:
             test -d /etc/cp/crowdsecAux/state
             yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/bootstrapConfig.yaml >/dev/null
             yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/configs/bootstrapConfig.yaml >/dev/null
-            yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
+            mapfile -d '' -t crowdsec_configs < <(find /etc/cp/crowdsecAux -type f -name bootstrapConfig.yaml -print0)
+            test "${#crowdsec_configs[@]}" -gt 0
+            for config in "${crowdsec_configs[@]}"; do
+              yq eval -e ".crowdSec.api.url == \"\" and .crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" "$config" >/dev/null
+              test "$(stat -c \"%a\" "$config")" = 600
+            done
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
             grep -Fq "if ! /usr/local/sbin/forge-activate-crowdsec" /entry.sh
@@ -224,7 +229,7 @@ jobs:
               if [ -s "$redis_log" ]; then cat "$redis_log" >&2; else echo "Redis produced no logfile." >&2; fi
               echo "Redis process and configuration diagnostics:" >&2
               ps -ef | grep '[r]edis-server' >&2 || true
-              grep -E '^(port|bind|daemonize|loadmodule|dir|logfile|unixsocket|requirepass)' /etc/cp/agentIntelligence/redis/redis.conf >&2 || true
+              grep -E "^(port|bind|daemonize|loadmodule|dir|logfile|unixsocket)" /etc/cp/agentIntelligence/redis/redis.conf >&2 || true
               exit 1
             fi
             modules="$(/etc/cp/agentIntelligence/redis/redis-cli -p 4444 MODULE LIST)"
@@ -239,6 +244,11 @@ jobs:
           docker run --rm --entrypoint /bin/bash "$IMAGE" -s <<'INSIDE'
           set -euo pipefail
           mkdir -p /etc/cp/watchdog /run/secrets
+          mapfile -d '' -t crowdsec_configs < <(find /etc/cp/crowdsecAux -type f -name 'bootstrapConfig.yaml' -print0)
+          test "${#crowdsec_configs[@]}" -gt 0
+          for config in "${crowdsec_configs[@]}"; do
+            yq eval -e '.crowdSec.api.url == "" and .crowdSec.auth.data == "" and .auxiliary.tenantId == "" and .auxiliary.sourceId == ""' "$config" >/dev/null
+          done
           cat > /etc/cp/watchdog/cp-nano-watchdog <<'WATCHDOG'
           #!/bin/sh
           printf "%s\\n" "$*" >> /tmp/adam-watchdog-calls.log
@@ -270,8 +280,11 @@ jobs:
           printf "%s\\n" "$registrations" | sed -n "1p" | grep -F "/etc/cp/agentIntelligence/redis/redis-server"
           printf "%s\\n" "$registrations" | sed -n "2p" | grep -F "/etc/cp/agentIntelligence/cp-nano-agent-intelligence-service"
           printf "%s\\n" "$registrations" | sed -n "3p" | grep -F "/etc/cp/crowdsecAux/cp-nano-crowdsec-aux"
-          yq eval -e '.crowdSec.api.url == "http://127.0.0.1:8080/v1/decisions/stream" and .crowdSec.auth.data == "temporary-ci-bouncer-key"' /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
-          test "$(stat -c "%a" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml)" = 600
+          for config in "${crowdsec_configs[@]}"; do
+            yq eval -e '.crowdSec.api.url == "http://127.0.0.1:8080/v1/decisions/stream" and .crowdSec.auth.data == "temporary-ci-bouncer-key"' "$config" >/dev/null
+            yq eval -e '.auxiliary.tenantId | length > 0 and .auxiliary.sourceId | length > 0' "$config" >/dev/null
+            test "$(stat -c "%a" "$config")" = 600
+          done
           test "$(stat -c "%a" /etc/cp/crowdsecAux/state/tenant-id)" = 600
           test "$(stat -c "%a" /etc/cp/crowdsecAux/state/source-id)" = 600
           tenant_id="$(cat /etc/cp/crowdsecAux/state/tenant-id)"
@@ -284,7 +297,9 @@ jobs:
 
           CROWDSEC_ENABLED=false /usr/local/sbin/forge-activate-crowdsec
           test "$(grep -c -- "^--un-register " /tmp/adam-watchdog-calls.log)" -eq 9
-          yq eval -e '.crowdSec.auth.data == ""' /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
+          for config in "${crowdsec_configs[@]}"; do
+            yq eval -e '.crowdSec.api.url == "" and .crowdSec.auth.data == ""' "$config" >/dev/null
+          done
           test "$(cat /etc/cp/crowdsecAux/state/tenant-id)" = "$tenant_id"
           test "$(cat /etc/cp/crowdsecAux/state/source-id)" = "$source_id"
           echo "Default-disabled, enabled, credential clearing and disabled-again activation paths passed."
