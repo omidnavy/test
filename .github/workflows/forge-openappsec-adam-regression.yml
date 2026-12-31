@@ -169,9 +169,9 @@ jobs:
             if docker exec "$name" bash -c '
               set -e
               test -x /etc/cp/watchdog/cp-nano-watchdog
-              grep -Fq "LD_LIBRARY_PATH=\\"/opt/adam-musl-libs\\"" /etc/cp/watchdog/cp-nano-watchdog
-              grep -Fq "\\${FILESYSTEM_PATH}/agentIntelligence/redis/redis-server\\" ]; then" /etc/cp/watchdog/cp-nano-watchdog
-              grep -Fq "\\${service} \\${execution_flags} 2>\\${srv_err_file} &" /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq "LD_LIBRARY_PATH=\"/opt/adam-musl-libs\"" /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq "\${FILESYSTEM_PATH}/agentIntelligence/redis/redis-server\" ]; then" /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq "\${service} \${execution_flags} 2>\${srv_err_file} &" /etc/cp/watchdog/cp-nano-watchdog
               pgrep -f "[c]p-nano-watchdog" >/dev/null
               pgrep -f "[c]p-nano-agent-cache" >/dev/null
               pgrep -f "[k]8s-log-file-handler.sh" >/dev/null
