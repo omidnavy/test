@@ -1,15 +1,18 @@
-Build and test this exact Forge main commit: 5f04f6bab6bad7c92e8102584dab777ac823c246
+Build and test this exact Forge main commit: 6e5d2cc5b21c0883fdee4451e2166bc00fc6524b
 
 Required acceptance gates:
 - Verify pinned Agent Intelligence and CrowdSec Auxiliary Makeself archive hashes and all critical payload/configuration hashes.
 - Build the real linux/amd64 open-appsec Agent OCI runtime image.
 - Confirm vendor Agent Intelligence async-child identity is preserved unchanged.
 - Confirm Adam auxiliary identity and CrowdSec API key are blank in the CrowdSec bootstrap template.
-- Resolve musl dependencies for Redis, Intel, Adam, and the external SDK through the Agent service's actual dependency graph.
+- Resolve musl dependencies for Redis, Intel, Adam, and the external SDK through the Agent service's actual dependency graph; keep the SDK and all musl libraries inside /opt/adam-musl-libs, outside the glibc service library path.
+- Confirm the three Adam processes use only /opt/adam-musl-libs as LD_LIBRARY_PATH.
+- Confirm the CrowdSec Auxiliary ELF needs only libc.musl-x86_64.so.1 using a static readelf check.
 - Smoke-test real Standalone Agent with Adam disabled: core watchdog/HTTP handler start, optional Adam/Intel/Redis remain unregistered and stopped, and watchdog uses isolated musl libraries only for Intel/Adam/Redis.
 - Confirm watchdog launches Redis with its Redis config only, while Intel and Adam receive normal Agent service flags.
 - Start bundled Redis with RediSearch and RedisJSON modules.
 - Test default-disabled, fail-fast when enabled without secret, enabled with a temporary CI-only bouncer key, and disabled-again behavior.
 - Confirm Adam's generated auxiliary tenant/source IDs persist and reach the CrowdSec bootstrap config.
 - Confirm disable clears the key from the CrowdSec runtime bootstrap config.
+- Validate Forge manifests, syntax and unit tests, including the shared-provider GCC 14.2 CPU-profile declarations.
 - Do not claim a live CrowdSec LAPI decision-stream pass or redistribution clearance from these local activation tests.
