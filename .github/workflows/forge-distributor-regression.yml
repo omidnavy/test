@@ -18,7 +18,7 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: 7ea890aa8a6bcac9d8802e1f686c8c55deb2715a
+        default: 0ea81b4b4c860510104d7dab49c332eaebc74abc
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || '7ea890aa8a6bcac9d8802e1f686c8c55deb2715a' }}
+  FORGE_REF: ${{ inputs.forge_ref || '0ea81b4b4c860510104d7dab49c332eaebc74abc' }}
   DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'bfc59b32856110940125aac1ef87e42698f225d7' }}
 
 jobs:
@@ -365,13 +365,33 @@ jobs:
               artifact.product_id === 'haproxy' &&
               artifact.delivery_type === 'native' &&
               artifact.profile === 'native'));
+
+            await submitAndWait(distributorUrl, {
+              schema_version: 1,
+              products: [{ product_id: 'rathole', product_version: '0.5.0' }],
+              delivery_type: 'oci',
+              profile: 'generic',
+              engine: 'podman',
+            }, 'Rathole 0.5.0 OCI build with isolated upstream test ports');
+
+            const afterRathole = await requestJson(distributorUrl + '/v1/admin/artifacts', {
+              headers: { authorization: 'Bearer ' + adminToken },
+            });
+            assert.equal(afterRathole.response.status, 200);
+            assert.ok(afterRathole.body.artifacts.some((artifact) =>
+              artifact.product_id === 'rathole' &&
+              artifact.product_version === '0.5.0' &&
+              artifact.delivery_type === 'oci' &&
+              artifact.profile === 'generic'));
+
             console.log(JSON.stringify({
               status: 'passed',
               catalogue_products: catalogueResult.body.catalogue.total,
               release_signing_trust: 'automatically pinned and verified',
               dependency_aware_oci: 'HAProxy 3.4.9',
               native_delivery: 'context-only; no OCI image',
-              published_artifacts: finalArtifacts.body.artifacts.length,
+              published_artifacts: afterRathole.body.artifacts.length,
+              rathole_oci: '0.5.0 generic',
             }, null, 2));
           } finally {
             await stopService(distributor);
