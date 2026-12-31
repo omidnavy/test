@@ -1,4 +1,5 @@
-Forge main: 0ea81b4b4c860510104d7dab49c332eaebc74abc
+Forge main: 41e2f6aa3b659cd8b68bb913e02e470d539a7976
 Product: rathole 0.5.0
 Delivery: OCI via Distributor -> Forge -> rootless Podman
 Regression: per-build loopback address and TCP/UDP test-port isolation
+Artifact check: deterministic build artifact excludes randomized test address/port outputs
