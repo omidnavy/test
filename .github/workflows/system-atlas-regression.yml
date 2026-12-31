@@ -20,7 +20,7 @@ on:
       atlas_ref:
         description: System Atlas branch, tag, or commit to test
         required: false
-        default: 13c99667a73115abc3fda828e8a027b1e2631d64
+        default: 13a98db0899e753dd4231ae34312677ac368b8ba
         type: string
 
 permissions:
@@ -32,7 +32,7 @@ concurrency:
 
 # Push and pull-request runs use this pinned private source revision; workflow_dispatch can override atlas_ref.
 env:
-  ATLAS_REF: ${{ inputs.atlas_ref || '13c99667a73115abc3fda828e8a027b1e2631d64' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '13a98db0899e753dd4231ae34312677ac368b8ba' }}
 
 jobs:
   system-atlas-checks:
@@ -64,11 +64,12 @@ jobs:
           test "$(node --version)" = "v26.15.1"
           test "$(cat .nvmrc)" = "26.15.1"
 
-      - name: Validate privileged host helper sources
+      - name: Validate installer and privileged host helper sources
         working-directory: system-atlas
         run: |
           node --check scripts/host-bundle-root-helper.mjs
-          bash -n scripts/install-host-bundle-helper.sh
+          node --check scripts/prepare-installation.mjs
+          bash -n scripts/install-debian.sh scripts/install-host-bundle-helper.sh
 
       - name: Install System Atlas dependencies
         working-directory: system-atlas
