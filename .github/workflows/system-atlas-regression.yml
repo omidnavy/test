@@ -38,7 +38,7 @@ jobs:
   system-atlas-checks:
     name: System Atlas build and tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,3 +71,16 @@ jobs:
       - name: Build frontend and run complete test suite
         working-directory: system-atlas
         run: npm test
+
+      - name: Install rootless Podman for host-bundle extraction smoke test
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman
+          fi
+          podman --version
+          test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
+
+      - name: Exercise Agent extraction with a real OCI archive
+        run: node scripts/system-atlas-host-bundle-podman-smoke.mjs system-atlas
