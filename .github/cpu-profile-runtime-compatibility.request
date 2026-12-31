@@ -1,0 +1,6 @@
+schema_version: 1
+purpose: Validate x86 CPU profile compatibility when optional HLE is absent.
+forge_commit: 7ea890aa8a6bcac9d8802e1f686c8c55deb2715a
+distributor_commit: bfc59b32856110940125aac1ef87e42698f225d7
+system_atlas_commit: a5fa85c4326397176f749b6c5503e2e8ec3efd66
+checks: Forge hard-vs-optional feature contract; Distributor legacy HLE compatibility; Atlas deployment and cache planning.
