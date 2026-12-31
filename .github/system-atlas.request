@@ -1,3 +1,3 @@
 schema_version: 1
-system_atlas_commit: 8544ee7430dfe48822e11fd44cf7c37f342f2b7f
+system_atlas_commit: 15251df3fa8b24a735489dd8914d22140b63566e
 purpose: Validate Linux x86-64 CPU feature detection, CPU-profile compatibility, and the complete System Atlas test suite.
