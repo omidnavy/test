@@ -18,12 +18,12 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: 41e2f6aa3b659cd8b68bb913e02e470d539a7976
+        default: c3a2657d88acfd1bb463be9911e893cee3d2e4d9
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: bfc59b32856110940125aac1ef87e42698f225d7
+        default: 078efea72d8292493707d9229ccf42eea2bedfcf
         type: string
 
 permissions:
@@ -34,8 +34,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || '41e2f6aa3b659cd8b68bb913e02e470d539a7976' }}
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'bfc59b32856110940125aac1ef87e42698f225d7' }}
+  FORGE_REF: ${{ inputs.forge_ref || 'c3a2657d88acfd1bb463be9911e893cee3d2e4d9' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || '078efea72d8292493707d9229ccf42eea2bedfcf' }}
 
 jobs:
   forge-checks:
@@ -350,6 +350,41 @@ jobs:
 
             await submitAndWait(distributorUrl, {
               schema_version: 1,
+              products: [
+                { product_id: 'haproxy', product_version: '3.4.9' },
+                { product_id: 'crowdsec-ebpf-bouncer', product_version: '0.0.0-20250917+ccbaff2' },
+                { product_id: 'crowdsec-firewall-bouncer', product_version: 'v0.0.38' },
+              ],
+              delivery_type: 'oci',
+              profile: 'broadwell',
+              engine: 'podman',
+              jobs: 4,
+            }, 'Mixed Broadwell release with generic-only CrowdSec host bundles');
+
+            const afterMixed = await requestJson(distributorUrl + '/v1/admin/artifacts', {
+              headers: { authorization: 'Bearer ' + adminToken },
+            });
+            assert.equal(afterMixed.response.status, 200);
+            for (const [productId, version] of [
+              ['crowdsec-ebpf-bouncer', '0.0.0-20250917+ccbaff2'],
+              ['crowdsec-firewall-bouncer', 'v0.0.38'],
+            ]) {
+              assert.ok(afterMixed.body.artifacts.some((artifact) =>
+                artifact.product_id === productId &&
+                artifact.product_version === version &&
+                artifact.delivery_type === 'oci' &&
+                artifact.profile === 'generic'),
+              productId + ' must publish as generic x86-64');
+            }
+            assert.ok(afterMixed.body.artifacts.some((artifact) =>
+              artifact.product_id === 'haproxy' &&
+              artifact.product_version === '3.4.9' &&
+              artifact.delivery_type === 'oci' &&
+              artifact.profile === 'broadwell'),
+            'HAProxy must remain Broadwell in the same release');
+
+            await submitAndWait(distributorUrl, {
+              schema_version: 1,
               products: [{ product_id: 'haproxy', product_version: '3.4.9' }],
               delivery_type: 'native-context',
               profile: 'native',
@@ -389,6 +424,7 @@ jobs:
               catalogue_products: catalogueResult.body.catalogue.total,
               release_signing_trust: 'automatically pinned and verified',
               dependency_aware_oci: 'HAProxy 3.4.9',
+              mixed_profile_release: 'HAProxy broadwell + CrowdSec eBPF/firewall generic',
               native_delivery: 'context-only; no OCI image',
               published_artifacts: afterRathole.body.artifacts.length,
               rathole_oci: '0.5.0 generic',
