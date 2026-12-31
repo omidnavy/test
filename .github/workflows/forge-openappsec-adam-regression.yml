@@ -95,7 +95,7 @@ jobs:
             --tag "$artifact_image" \
             --file forge/products/openappsec-agent/Containerfile \
             forge/products/openappsec-agent/
-          container_id="$(docker create "$artifact_image")"
+          container_id="$(docker create "$artifact_image" /bin/true)"
           cleanup() { docker rm -f "$container_id" >/dev/null 2>&1 || true; }
           trap cleanup EXIT
           docker cp "$container_id:/opt/forge/artifacts/development/adam-installers/." "$out/"
