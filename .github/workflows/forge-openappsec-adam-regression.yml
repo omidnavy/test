@@ -79,7 +79,8 @@ jobs:
             test -x /etc/cp/agentIntelligence/redis/redisearch.so
             test -x /etc/cp/agentIntelligence/redis/rejson.so
             test -x /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
-            test -s /usr/lib/cpnano/libagent_external_sdk.so
+            test -s /opt/adam-musl-libs/libagent_external_sdk.so
+            test ! -e /usr/lib/cpnano/libagent_external_sdk.so
             test -x /usr/local/sbin/forge-activate-crowdsec
             test -x /usr/local/bin/yq
             test -e /lib/ld-musl-x86_64.so.1
@@ -90,10 +91,9 @@ jobs:
             grep -Fx "libcurl-8.14.1-r4" /opt/adam-musl-libs/apk-packages.txt
             grep -Fx "libstdc++-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
             grep -Fx "libgcc-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
-            agent_dependencies="$(LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service)"
-            printf "%s\\n" "$agent_dependencies" | grep -F "libagent_external_sdk.so => /usr/lib/cpnano/libagent_external_sdk.so"
+            agent_dependencies="$(LD_LIBRARY_PATH=/opt/adam-musl-libs /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service)"
+            printf "%s\\n" "$agent_dependencies" | grep -F "libagent_external_sdk.so => /opt/adam-musl-libs/libagent_external_sdk.so"
             printf "%s\\n" "$agent_dependencies" | grep -F "libcurl.so.4 => /opt/adam-musl-libs/libcurl.so.4"
-            LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
             test -s /etc/cp/agentIntelligence/configs/agent-intelligence.policy
             test -d /etc/cp/crowdsecAux/state
             yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/bootstrapConfig.yaml >/dev/null
@@ -130,7 +130,7 @@ jobs:
             if docker exec "$name" bash -c '
               set -e
               test -x /etc/cp/watchdog/cp-nano-watchdog
-              grep -Fq 'LD_LIBRARY_PATH="/opt/adam-musl-libs:${NGEN_LIB_PATH}"' /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq 'LD_LIBRARY_PATH="/opt/adam-musl-libs"' /etc/cp/watchdog/cp-nano-watchdog
               grep -Fq '${FILESYSTEM_PATH}/agentIntelligence/redis/redis-server" ]; then' /etc/cp/watchdog/cp-nano-watchdog
               grep -Fq '${service} ${execution_flags} 2>${srv_err_file} &' /etc/cp/watchdog/cp-nano-watchdog
               pgrep -f "[c]p-nano-watchdog" >/dev/null
