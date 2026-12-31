@@ -90,9 +90,10 @@ jobs:
             grep -Fx "libcurl-8.14.1-r4" /opt/adam-musl-libs/apk-packages.txt
             grep -Fx "libstdc++-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
             grep -Fx "libgcc-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
-            LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service
+            agent_dependencies="$(LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service)"
+            printf "%s\\n" "$agent_dependencies" | grep -F "libagent_external_sdk.so => /usr/lib/cpnano/libagent_external_sdk.so"
+            printf "%s\\n" "$agent_dependencies" | grep -F "libcurl.so.4 => /opt/adam-musl-libs/libcurl.so.4"
             LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /etc/cp/crowdsecAux/cp-nano-crowdsec-aux
-            LD_LIBRARY_PATH=/opt/adam-musl-libs:/usr/lib/cpnano /lib/ld-musl-x86_64.so.1 --list /usr/lib/cpnano/libagent_external_sdk.so
             test -s /etc/cp/agentIntelligence/configs/agent-intelligence.policy
             test -d /etc/cp/crowdsecAux/state
             yq eval -e "(.asyncChild.localIdentity.tenantId | length > 0) and (.asyncChild.localIdentity.sourceId | length > 0)" /etc/cp/agentIntelligence/bootstrapConfig.yaml >/dev/null
