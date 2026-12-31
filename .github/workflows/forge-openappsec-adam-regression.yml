@@ -164,7 +164,7 @@ jobs:
           set -euo pipefail
           docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
             set -euo pipefail
-            export LD_LIBRARY_PATH="/opt/adam-musl-libs:/usr/lib/cpnano"
+            export LD_LIBRARY_PATH="/opt/adam-musl-libs"
             /etc/cp/agentIntelligence/redis/redis-server --version
             /etc/cp/agentIntelligence/redis/redis-cli --version
             mkdir -p /tmp/adam-redis-test
