@@ -125,8 +125,11 @@ jobs:
             test -e /lib/ld-musl-x86_64.so.1
             test -s /opt/adam-musl-libs/libcurl.so.4
             test -s /opt/adam-musl-libs/libstdc++.so.6
-            test -s /opt/adam-musl-libs/libgcc_s.so.1
+            test -f /opt/adam-musl-libs/libgcc_s.so.1
+            test ! -L /opt/adam-musl-libs/libgcc_s.so.1
             test -s /opt/adam-musl-libs/libc.musl-x86_64.so.1
+            LD_LIBRARY_PATH=/opt/adam-musl-libs /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/redis/rejson.so
+            LD_LIBRARY_PATH=/opt/adam-musl-libs /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/redis/redisearch.so
             grep -Fx "libcurl-8.14.1-r4" /opt/adam-musl-libs/apk-packages.txt
             grep -Fx "libstdc++-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
             grep -Fx "libgcc-14.2.0-r6" /opt/adam-musl-libs/apk-packages.txt
@@ -208,16 +211,19 @@ jobs:
           set -euo pipefail
           docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
             set -euo pipefail
-            export LD_LIBRARY_PATH="/opt/adam-musl-libs"
-            /etc/cp/agentIntelligence/redis/redis-server --version
-            /etc/cp/agentIntelligence/redis/redis-cli --version
+            test -f /opt/adam-musl-libs/libgcc_s.so.1
+            test ! -L /opt/adam-musl-libs/libgcc_s.so.1
+            LD_LIBRARY_PATH=/opt/adam-musl-libs /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/redis/rejson.so
+            LD_LIBRARY_PATH=/opt/adam-musl-libs /lib/ld-musl-x86_64.so.1 --list /etc/cp/agentIntelligence/redis/redisearch.so
+            LD_LIBRARY_PATH=/opt/adam-musl-libs /etc/cp/agentIntelligence/redis/redis-server --version
+            LD_LIBRARY_PATH=/opt/adam-musl-libs /etc/cp/agentIntelligence/redis/redis-cli --version
             mkdir -p /tmp/adam-redis-test
             redis_log=/tmp/adam-redis-test/redis.log
             test -s /etc/cp/agentIntelligence/redis/redis.conf
-            /etc/cp/agentIntelligence/redis/redis-server /etc/cp/agentIntelligence/redis/redis.conf \
+            LD_LIBRARY_PATH=/opt/adam-musl-libs /etc/cp/agentIntelligence/redis/redis-server /etc/cp/agentIntelligence/redis/redis.conf \
               --daemonize yes --pidfile /tmp/adam-redis-test/redis.pid --dir /tmp/adam-redis-test \
               --logfile "$redis_log"
-            cleanup() { /etc/cp/agentIntelligence/redis/redis-cli -p 4444 shutdown nosave >/dev/null 2>&1 || true; }
+            cleanup() { LD_LIBRARY_PATH=/opt/adam-musl-libs /etc/cp/agentIntelligence/redis/redis-cli -p 4444 shutdown nosave >/dev/null 2>&1 || true; }
             trap cleanup EXIT
             ready=false
             for _ in $(seq 1 30); do
@@ -232,7 +238,7 @@ jobs:
               grep -E "^(port|bind|daemonize|loadmodule|dir|logfile|unixsocket)" /etc/cp/agentIntelligence/redis/redis.conf >&2 || true
               exit 1
             fi
-            modules="$(/etc/cp/agentIntelligence/redis/redis-cli -p 4444 MODULE LIST)"
+            modules="$(LD_LIBRARY_PATH=/opt/adam-musl-libs /etc/cp/agentIntelligence/redis/redis-cli -p 4444 MODULE LIST)"
             grep -qi "search" <<< "$modules"
             grep -qi "ReJSON" <<< "$modules"
             echo "Bundled Redis and RediSearch/RedisJSON modules loaded successfully."
