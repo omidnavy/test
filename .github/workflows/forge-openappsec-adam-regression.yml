@@ -83,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --entrypoint /bin/bash "$IMAGE" -ceu '
-            set -euo pipefail
+            set -euxo pipefail
             test -x /etc/cp/agentIntelligence/cp-nano-agent-intelligence-service
             test -x /etc/cp/agentIntelligence/redis/redis-server
             test -x /etc/cp/agentIntelligence/redis/redisearch.so
