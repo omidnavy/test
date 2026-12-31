@@ -79,6 +79,35 @@ jobs:
             --file forge/products/openappsec-agent/Containerfile \
             forge/products/openappsec-agent/
 
+      - name: Build and verify preserved original Adam installer bytes
+        run: |
+          set -euo pipefail
+          artifact_image=localhost/forge/openappsec-agent:adam-artifact-regression
+          out="$RUNNER_TEMP/adam-original-installers"
+          mkdir -p "$out"
+          docker buildx build \
+            --progress=plain \
+            --load \
+            --platform linux/amd64 \
+            --build-arg BUILD_JOBS=4 \
+            --build-arg CPU_TARGET=generic \
+            --target artifact \
+            --tag "$artifact_image" \
+            --file forge/products/openappsec-agent/Containerfile \
+            forge/products/openappsec-agent/
+          container_id="$(docker create "$artifact_image")"
+          cleanup() { docker rm -f "$container_id" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker cp "$container_id:/opt/forge/artifacts/development/adam-installers/." "$out/"
+          test -s "$out/install-cp-agent-intelligence-service.sh"
+          test -s "$out/install-cp-crowdsec-aux.sh"
+          (cd "$out" && sha256sum --check --strict SHA256SUMS)
+          expected_intelligence="$(jq -er '.optionalComponents.crowdsecAdam.installerPackages.agentIntelligence.sha256' forge/products/openappsec-agent/source.lock)"
+          expected_crowdsec="$(jq -er '.optionalComponents.crowdsecAdam.installerPackages.crowdsecAux.sha256' forge/products/openappsec-agent/source.lock)"
+          printf '%s  %s\n' "$expected_intelligence" "$out/install-cp-agent-intelligence-service.sh" | sha256sum --check --strict
+          printf '%s  %s\n' "$expected_crowdsec" "$out/install-cp-crowdsec-aux.sh" | sha256sum --check --strict
+          echo "Both original upstream Makeself installer files are preserved byte-for-byte in the development artifact."
+
       - name: Verify the bundled files, sanitized defaults and no-install entrypoint
         run: |
           set -euo pipefail
@@ -111,7 +140,7 @@ jobs:
             yq eval -e ".crowdSec.auth.data == \"\" and .auxiliary.tenantId == \"\" and .auxiliary.sourceId == \"\"" /etc/cp/crowdsecAux/configs/bootstrapConfig.yaml >/dev/null
             ! grep -Fq "install-cp-agent-intelligence-service.sh --install" /entry.sh
             ! grep -Fq "install-cp-crowdsec-aux.sh --install" /entry.sh
-            grep -Fq 'if ! /usr/local/sbin/forge-activate-crowdsec' /entry.sh
+            grep -Fq "if ! /usr/local/sbin/forge-activate-crowdsec" /entry.sh
             test ! -e /nano-service-installers/install-cp-agent-intelligence-service.sh
             test ! -e /nano-service-installers/install-cp-crowdsec-aux.sh
             echo "Both Adam payloads are present; bootstrap template is sanitized; runtime installers are absent."
@@ -140,9 +169,9 @@ jobs:
             if docker exec "$name" bash -c '
               set -e
               test -x /etc/cp/watchdog/cp-nano-watchdog
-              grep -Fq 'LD_LIBRARY_PATH="/opt/adam-musl-libs"' /etc/cp/watchdog/cp-nano-watchdog
-              grep -Fq '${FILESYSTEM_PATH}/agentIntelligence/redis/redis-server" ]; then' /etc/cp/watchdog/cp-nano-watchdog
-              grep -Fq '${service} ${execution_flags} 2>${srv_err_file} &' /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq "LD_LIBRARY_PATH=\\"/opt/adam-musl-libs\\"" /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq "\\${FILESYSTEM_PATH}/agentIntelligence/redis/redis-server\\" ]; then" /etc/cp/watchdog/cp-nano-watchdog
+              grep -Fq "\\${service} \\${execution_flags} 2>\\${srv_err_file} &" /etc/cp/watchdog/cp-nano-watchdog
               pgrep -f "[c]p-nano-watchdog" >/dev/null
               pgrep -f "[c]p-nano-agent-cache" >/dev/null
               pgrep -f "[k]8s-log-file-handler.sh" >/dev/null
