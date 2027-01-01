@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
+      - README.md
       - .github/workflows/forge-distributor-regression.yml
       - .github/workflows/distributor-license-manager-regression.yml
       - .github/system-atlas.request
