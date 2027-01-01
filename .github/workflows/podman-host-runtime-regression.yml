@@ -19,12 +19,12 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: a7e39a14892996d5c9e5d419bd0c31aff250cb21
+        default: 08d76d5e6d3febcd61b049992f5ab9ce97aa0ca9
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: 0f48e1ae0257dcc171beea9f02e6896a4fa43197
+        default: 8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c
         type: string
 
 permissions:
@@ -35,8 +35,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FORGE_REF: ${{ github.event.inputs.forge_ref || 'a7e39a14892996d5c9e5d419bd0c31aff250cb21' }}
-  DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || '0f48e1ae0257dcc171beea9f02e6896a4fa43197' }}
+  FORGE_REF: ${{ github.event.inputs.forge_ref || '08d76d5e6d3febcd61b049992f5ab9ce97aa0ca9' }}
+  DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || '8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c' }}
 
 jobs:
   source-validation:
@@ -96,6 +96,13 @@ jobs:
           assert.equal(product.status, 'valid');
           assert.equal(product.manifest.default_version, '6.2.1');
           assert.deepEqual(product.manifest.artifact_kinds, ['host-bundle']);
+          assert.deepEqual(product.manifest.cpu_profiles, []);
+          assert.deepEqual(
+            product.manifest.host_targets.map((target) => target.id),
+            ['debian13-amd64', 'debian12-amd64', 'ubuntu2204-amd64'],
+          );
+          assert.ok(product.manifest.host_targets.every((target) =>
+            target.buildable && target.architecture === 'amd64' && target.package_format === 'deb'));
           const recipe = product.versions.find((item) => item.version === '6.2.1');
           assert.equal(recipe?.status, 'valid');
           assert.equal(recipe.data.artifact.kind, 'host-bundle');
@@ -264,7 +271,7 @@ jobs:
                 schema_version: 1,
                 products: [{ product_id: 'podman-runtime', product_version: '6.2.1' }],
                 delivery_type: 'host-bundle',
-                profile: 'debian13-amd64',
+                target: 'debian13-amd64',
                 engine: 'podman',
                 jobs: 4,
               }),
@@ -360,6 +367,8 @@ jobs:
               item.delivery_type === 'host-bundle' &&
               item.profile === 'debian13-amd64');
             assert.ok(artifact, 'Published Debian 13 host bundle is missing');
+            assert.equal(artifact.package_format, 'deb');
+            assert.equal(artifact.target, 'debian13-amd64');
 
             const require = createRequire(join(distributorRoot, 'package.json'));
             const Database = require('better-sqlite3');
@@ -494,6 +503,17 @@ jobs:
                   localhost/atlas-rootless-smoke:13.8 \
                   /bin/sh -ec 'printf atlas-rootless-container-ok')"
               test "$container_output" = "atlas-rootless-container-ok"
+
+              # Host/direct mode is a separate, explicit runtime choice. It must
+              # share the Agent host network namespace (and is not the default).
+              host_netns="$(readlink /proc/1/ns/net)"
+              container_netns="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \\
+                /usr/bin/podman --storage-driver=vfs run \\
+                  --rm --network=host --pull=never --cgroups=disabled \\
+                  localhost/atlas-rootless-smoke:13.8 \\
+                  /bin/sh -ec 'readlink /proc/self/ns/net')"
+              test "$container_netns" = "$host_netns"
+              echo "Rootless host/direct networking shares the host network namespace."
 
               # Exercise both supported rootless network helpers without external network access.
               for network_backend in pasta slirp4netns; do
