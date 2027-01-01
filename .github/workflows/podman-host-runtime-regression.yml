@@ -19,7 +19,7 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: 0fa9d95f1eea38e1604d72b854400807b77c08ba
+        default: 640b78c4dc8963374e5d271c0eda9636e3d4eaa1
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
@@ -35,7 +35,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FORGE_REF: ${{ github.event.inputs.forge_ref || '0fa9d95f1eea38e1604d72b854400807b77c08ba' }}
+  FORGE_REF: ${{ github.event.inputs.forge_ref || '640b78c4dc8963374e5d271c0eda9636e3d4eaa1' }}
   DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || '8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c' }}
 
 jobs:
