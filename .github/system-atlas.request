@@ -1,3 +1,3 @@
 schema_version: 1
-system_atlas_commit: 252802e4011d3c534de0b7d996a9ea9feeb84dcc
+system_atlas_commit: 538572833051e2abae829e4bc6cee1c89047d350
 purpose: Validate the complete System Atlas test suite, including OS-targeted signed Podman bundle installation, Quadlet readiness, remote artifact transfer, and per-OCI-workload networking modes in rendered Quadlet intent.
