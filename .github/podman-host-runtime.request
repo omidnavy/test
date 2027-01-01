@@ -1,0 +1,15 @@
+{
+  "purpose": "Run Podman host runtime E2E against the current Forge and Distributor main commits",
+  "forge_ref": "08d76d5e6d3febcd61b049992f5ab9ce97aa0ca9",
+  "distributor_ref": "8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c",
+  "targets": [
+    "debian13-amd64",
+    "debian12-amd64",
+    "ubuntu2204-amd64"
+  ],
+  "runtime_network_modes": [
+    "podman-managed",
+    "host-direct"
+  ],
+  "quadlet_required": true
+}
