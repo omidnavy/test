@@ -1,6 +1,6 @@
 {
-  "purpose": "Re-run Podman native host package build, signed publication, offline installation, Quadlet, managed Netavark, slirp4netns, and host-direct smoke tests",
-  "forge_ref": "08d76d5e6d3febcd61b049992f5ab9ce97aa0ca9",
+  "purpose": "Re-run Podman host package build after correcting immutable network helper commit pins",
+  "forge_ref": "0fa9d95f1eea38e1604d72b854400807b77c08ba",
   "distributor_ref": "8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c",
   "targets": [
     "debian13-amd64",
@@ -10,5 +10,6 @@
   "runtime_network_modes": [
     "podman-managed",
     "host-direct"
-  ]
+  ],
+  "quadlet_required": true
 }
