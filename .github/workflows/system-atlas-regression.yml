@@ -24,7 +24,7 @@ on:
       atlas_ref:
         description: System Atlas branch, tag, or commit to test
         required: false
-        default: 4a6df354c4ef0e1720de7671e68c611ca61c3854
+        default: a2db69a9564c782ffb45a98fb9ba6cd75d821b86
         type: string
 
 permissions:
