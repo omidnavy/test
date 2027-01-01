@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
+      - README.md
       - .github/workflows/openappsec-adam-package-inspection.yml
       - .github/workflows/system-atlas-regression.yml
       - .github/workflows/podman-host-runtime-regression.yml
@@ -23,7 +24,7 @@ on:
       atlas_ref:
         description: System Atlas branch, tag, or commit to test
         required: false
-        default: d17b2e1414f02bbbfcf7deae66eca0b38ceadc66
+        default: f3c9d77adfcb15ac8616fc6222d095b28cae42f7
         type: string
 
 permissions:
@@ -35,7 +36,7 @@ concurrency:
 
 # Push and pull-request runs use this pinned private source revision; workflow_dispatch can override atlas_ref.
 env:
-  ATLAS_REF: ${{ inputs.atlas_ref || 'd17b2e1414f02bbbfcf7deae66eca0b38ceadc66' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || 'f3c9d77adfcb15ac8616fc6222d095b28cae42f7' }}
 
 jobs:
   system-atlas-checks:
