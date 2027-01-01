@@ -8,6 +8,7 @@ on:
       - .github/workflows/openappsec-adam-package-inspection.yml
       - .github/workflows/system-atlas-regression.yml
       - .github/workflows/forge-distributor-regression.yml
+      - .github/forge-distributor.request
       - .github/workflows/distributor-license-manager-regression.yml
       - .github/adam-package-inspection.request
       - .github/forge-openappsec-adam.request
