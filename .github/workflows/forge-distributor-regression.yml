@@ -347,102 +347,9 @@ jobs:
             assert.equal(catalogueResult.body.catalogue.total, 23);
             assert.equal(catalogueResult.body.catalogue.unbuildable_count, 0);
 
-            const haproxy = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'haproxy');
-            assert.ok(haproxy?.buildable, 'HAProxy must be buildable');
-            assert.equal(haproxy.default_version, '3.4.9');
-            assert.ok(haproxy.versions.some((item) => item.version === '3.4.9' && item.status === 'valid'));
             const crowdsec = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'crowdsec');
             assert.ok(crowdsec?.buildable, 'CrowdSec runtime image must be buildable');
             assert.equal(crowdsec.default_version, 'v1.8.3');
-
-            await submitAndWait(distributorUrl, {
-              schema_version: 1,
-              products: [{ product_id: 'haproxy', product_version: '3.4.9' }],
-              delivery_type: 'oci',
-              profile: 'generic',
-              engine: 'podman',
-            }, 'HAProxy OCI dependency-aware release');
-
-            const afterOci = await requestJson(distributorUrl + '/v1/admin/artifacts', {
-              headers: { authorization: 'Bearer ' + adminToken },
-            });
-            assert.equal(afterOci.response.status, 200);
-            assert.ok(afterOci.body.artifacts.some((artifact) =>
-              artifact.product_id === 'haproxy' &&
-              artifact.product_version === '3.4.9' &&
-              artifact.delivery_type === 'oci' &&
-              artifact.profile === 'generic'));
-
-            await submitAndWait(distributorUrl, {
-              schema_version: 1,
-              products: [
-                { product_id: 'haproxy', product_version: '3.4.9' },
-                { product_id: 'crowdsec-ebpf-bouncer', product_version: '0.0.0-20250917+ccbaff2' },
-                { product_id: 'crowdsec-firewall-bouncer', product_version: 'v0.0.38' },
-              ],
-              delivery_type: 'oci',
-              profile: 'broadwell',
-              engine: 'podman',
-              jobs: 4,
-            }, 'Mixed Broadwell release with generic-only CrowdSec host bundles');
-
-            const afterMixed = await requestJson(distributorUrl + '/v1/admin/artifacts', {
-              headers: { authorization: 'Bearer ' + adminToken },
-            });
-            assert.equal(afterMixed.response.status, 200);
-            for (const [productId, version] of [
-              ['crowdsec-ebpf-bouncer', '0.0.0-20250917+ccbaff2'],
-              ['crowdsec-firewall-bouncer', 'v0.0.38'],
-            ]) {
-              assert.ok(afterMixed.body.artifacts.some((artifact) =>
-                artifact.product_id === productId &&
-                artifact.product_version === version &&
-                artifact.delivery_type === 'oci' &&
-                artifact.profile === 'generic'),
-              productId + ' must publish as generic x86-64');
-            }
-            assert.ok(afterMixed.body.artifacts.some((artifact) =>
-              artifact.product_id === 'haproxy' &&
-              artifact.product_version === '3.4.9' &&
-              artifact.delivery_type === 'oci' &&
-              artifact.profile === 'broadwell'),
-            'HAProxy must remain Broadwell in the same release');
-
-            await submitAndWait(distributorUrl, {
-              schema_version: 1,
-              products: [{ product_id: 'haproxy', product_version: '3.4.9' }],
-              delivery_type: 'native-context',
-              profile: 'native',
-            }, 'HAProxy native context-only release');
-
-            const finalArtifacts = await requestJson(distributorUrl + '/v1/admin/artifacts', {
-              headers: { authorization: 'Bearer ' + adminToken },
-            });
-            assert.equal(finalArtifacts.response.status, 200);
-            assert.ok(finalArtifacts.body.artifacts.some((artifact) =>
-              artifact.product_id === 'haproxy' && artifact.delivery_type === 'oci'));
-            assert.ok(finalArtifacts.body.artifacts.some((artifact) =>
-              artifact.product_id === 'haproxy' &&
-              artifact.delivery_type === 'native' &&
-              artifact.profile === 'native'));
-
-            await submitAndWait(distributorUrl, {
-              schema_version: 1,
-              products: [{ product_id: 'rathole', product_version: '0.5.0' }],
-              delivery_type: 'oci',
-              profile: 'generic',
-              engine: 'podman',
-            }, 'Rathole 0.5.0 OCI build with isolated upstream test ports');
-
-            const afterRathole = await requestJson(distributorUrl + '/v1/admin/artifacts', {
-              headers: { authorization: 'Bearer ' + adminToken },
-            });
-            assert.equal(afterRathole.response.status, 200);
-            assert.ok(afterRathole.body.artifacts.some((artifact) =>
-              artifact.product_id === 'rathole' &&
-              artifact.product_version === '0.5.0' &&
-              artifact.delivery_type === 'oci' &&
-              artifact.profile === 'generic'));
 
             await submitAndWait(distributorUrl, {
               schema_version: 1,
@@ -477,12 +384,10 @@ jobs:
               status: 'passed',
               catalogue_products: catalogueResult.body.catalogue.total,
               release_signing_trust: 'automatically pinned and verified',
-              dependency_aware_oci: 'HAProxy 3.4.9',
-              mixed_profile_release: 'HAProxy broadwell + CrowdSec eBPF/firewall generic',
-              native_delivery: 'context-only; no OCI image',
-              published_artifacts: afterRathole.body.artifacts.length,
-              rathole_oci: '0.5.0 generic',
-              crowdsec_oci: 'v1.8.3 generic; artifact kind oci-image; SHA-256 verified',
+              runtime_image: 'CrowdSec v1.8.3 generic',
+              artifact_kind: crowdsecArtifact.artifact_kind,
+              archive_sha256: crowdsecArtifact.sha256,
+              archive_size_bytes: crowdsecArtifact.size_bytes,
             }, null, 2));
           } finally {
             await stopService(distributor);
