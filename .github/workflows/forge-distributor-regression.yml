@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - .github/workflows/forge-distributor-regression.yml
       - .github/workflows/distributor-license-manager-regression.yml
+      - .github/system-atlas.request
       - .github/workflows/system-atlas-regression.yml
       - .github/workflows/openappsec-adam-package-inspection.yml
       - .github/adam-package-inspection.request
