@@ -18,7 +18,7 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: 5ce413896efd2e2f7ca77bf5082b3a8529252cd4
+        default: 7d1d40c16f1fe55bda8b0f2d68b35b8cd5a1641a
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
@@ -39,7 +39,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || '5ce413896efd2e2f7ca77bf5082b3a8529252cd4' }}
+  FORGE_REF: ${{ inputs.forge_ref || '7d1d40c16f1fe55bda8b0f2d68b35b8cd5a1641a' }}
   DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'a16d828715ea10ee687c24db604a488dbfcfdb9a' }}
   ATLAS_REF: ${{ inputs.atlas_ref || '560a03ae121696dff26a975c986c0a0983f4d316' }}
 
@@ -181,6 +181,9 @@ jobs:
         run: |
           npm install --prefix forge/forge-app --no-audit --no-fund
           npm install --prefix distributor --no-audit --no-fund
+
+      - name: Validate Podman build script syntax
+        run: bash -n forge/products/re2/build.sh forge/products/crowdsec/build-runtime.sh
 
       - name: Install and verify rootless Podman
         run: |
