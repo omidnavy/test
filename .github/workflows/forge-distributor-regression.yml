@@ -18,17 +18,17 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: bec2e0886100a13a15391d15003c84449e88ae0d
+        default: bb209a71092554d3cb73285384397952886cee30
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: 078efea72d8292493707d9229ccf42eea2bedfcf
+        default: 71a20f68de2f320595368f5ec2f71a3a9d43a2f6
         type: string
       atlas_ref:
         description: System Atlas source commit to test for real Agent OCI import
         required: false
-        default: 032206c98414c5f5e3c0fc4ec94477e532e3f7e9
+        default: 8b151591789018ca7e7c3800ec93790b4cd73dca
         type: string
 
 permissions:
@@ -39,9 +39,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || 'bec2e0886100a13a15391d15003c84449e88ae0d' }}
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || '078efea72d8292493707d9229ccf42eea2bedfcf' }}
-  ATLAS_REF: ${{ inputs.atlas_ref || '032206c98414c5f5e3c0fc4ec94477e532e3f7e9' }}
+  FORGE_REF: ${{ inputs.forge_ref || 'bb209a71092554d3cb73285384397952886cee30' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || '71a20f68de2f320595368f5ec2f71a3a9d43a2f6' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '8b151591789018ca7e7c3800ec93790b4cd73dca' }}
 
 jobs:
   forge-checks:
@@ -91,6 +91,10 @@ jobs:
             assert.ok(recipe, product.id + ' must contain its default version recipe');
             assert.equal(recipe.status, 'valid', product.id + '@' + version);
           }
+          const crowdsec = catalogue.products.find((product) => product.id === 'crowdsec');
+          assert.deepEqual(crowdsec.manifest.artifact_kinds, ['oci-image']);
+          assert.deepEqual(crowdsec.manifest.cpu_profiles, ['generic']);
+          assert.equal(crowdsec.versions.find((item) => item.version === 'v1.8.3').data.artifact.kind, 'oci-image');
 
           console.log(JSON.stringify({
             status: 'passed',
