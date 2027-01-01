@@ -8,8 +8,8 @@ The workflows are pinned to these reviewed `main` revisions:
 
 | Project | Source revision |
 | --- | --- |
-| [System Atlas](https://github.com/omidnavy/system-atlas) | `22b9af77eb798aead5fba76a56d5868ea2a18476` |
-| [Forge](https://github.com/omidnavy/forge) | `2cd99d5dd00e153676491d4fca7a5ecc2ae7d9a1` |
+| [System Atlas](https://github.com/omidnavy/system-atlas) | `760424cd72747ed1ae622d0fe9752df79806d292` |
+| [Forge](https://github.com/omidnavy/forge) | `4001a8cdace2dd6ed40dae860d30936a9d993e8e` |
 | [Distributor](https://github.com/omidnavy/distributor) | `ff32d37d9f1a37cbc24c90acc3ad9960b3fb8b75` |
 
 Forge currently exposes 24 version-catalogued products. Its CrowdSec Firewall and eBPF Bouncer products declare host-native payloads but are transported in OCI release archives; the System Atlas Agent verifies, extracts, stages, and installs those payloads through its restricted helper. Podman Runtime is the current direct OS-targeted host-package delivery.
