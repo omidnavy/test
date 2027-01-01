@@ -1,5 +1,5 @@
 schema_version: 1
 purpose: Validate the complete CrowdSec OCI image artifact lifecycle from Forge source build and signed release through Distributor publication, Main cache verification, real Agent rootless Podman import, and disposable LAPI runtime smoke.
-forge_commit: 7d1d40c16f1fe55bda8b0f2d68b35b8cd5a1641a
+forge_commit: 2a2a0e883d5def89b694470b56d9effa401ff9c0
 distributor_commit: a16d828715ea10ee687c24db604a488dbfcfdb9a
-system_atlas_commit: 560a03ae121696dff26a975c986c0a0983f4d316
+system_atlas_commit: 3281e625b65235533e83583fcba216716fd1bf5b
