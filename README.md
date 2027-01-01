@@ -1,48 +1,35 @@
 # Public regression and test harness
 
-## Current factory integration baseline
+This public repository is the external CI and regression harness for the private System Atlas, Forge, and Distributor source repositories. **Run project validation here only**; do not trigger GitHub Actions in the private source repositories.
 
-The Forge–Distributor regression pins the CrowdSec offline-cache candidate at
-`956825821120c8241741bd6c5df7976b17936432` and Distributor `main` at
-`0c639617cdfdbaaec57e04f63fb5872cd318d984`. Its Forge catalogue assertions
-expect 23 versioned products and the workflows use Node.js 26.15.1.
+## Current source baseline
 
+The workflows are pinned to these reviewed `main` revisions:
 
-This public repository hosts CI-backed and regression tests for projects whose private source repositories cannot run GitHub Actions because of billing restrictions.
+| Project | Source revision |
+| --- | --- |
+| [System Atlas](https://github.com/omidnavy/system-atlas) | `22b9af77eb798aead5fba76a56d5868ea2a18476` |
+| [Forge](https://github.com/omidnavy/forge) | `2cd99d5dd00e153676491d4fca7a5ecc2ae7d9a1` |
+| [Distributor](https://github.com/omidnavy/distributor) | `ff32d37d9f1a37cbc24c90acc3ad9960b3fb8b75` |
 
-## Projects
+Forge currently exposes 24 version-catalogued products. Its CrowdSec Firewall and eBPF Bouncer products declare host-native payloads but are transported in OCI release archives; the System Atlas Agent verifies, extracts, stages, and installs those payloads through its restricted helper. Podman Runtime is the current direct OS-targeted host-package delivery.
 
-### Forge and Distributor
-
-The existing workflow tests the private [Forge](https://github.com/omidnavy/forge) and [Distributor](https://github.com/omidnavy/distributor) repositories. It checks out selected refs, runs syntax checks and test suites, validates Forge product manifests and recipes, and performs rootless Podman integration tests.
-
-See the workflow and its existing instructions for the required read-only source access token.
+## Workflows
 
 ### System Atlas
 
-This repository is also the designated public test repository for the private [System Atlas application](https://github.com/omidnavy/system-atlas).
+[`.github/workflows/system-atlas-regression.yml`](.github/workflows/system-atlas-regression.yml) checks out the pinned System Atlas source, verifies Node.js 26.15.1, validates installer and privileged Agent helper sources, builds the frontend, runs the complete test suite, and exercises verified host-bundle extraction from a real OCI archive with rootless Podman.
 
-System Atlas-specific regression tests and workflows must be kept separate from the Forge/Distributor harness so each project can evolve and run independently. The application source remains in the private System Atlas repository; do not copy the full application source here.
+### Forge and Distributor
 
-The isolated [System Atlas regression workflow](.github/workflows/system-atlas-regression.yml) currently pins System Atlas `356f75bbf00d240193c066fd8d8bbf9ee467e41c`. It checks out the selected private revision, verifies the pinned Node.js 26.15.1 runtime, validates Agent-owned host-service helper and Debian installer sources, builds the production frontend, runs the complete test suite, and exercises verified host-bundle extraction with a real OCI archive under rootless Podman. Its current tests include sequential host-assessment and license wizard progression, the two-form deployment model (Standalone or Multi-node; each Multi-node setup selects exactly one of clustering or distributed services), the accessible deployment selector markup, metallic-gold compass geometry, theme catalogue, and signed Distributor license inspection.
+[`.github/workflows/forge-distributor-regression.yml`](.github/workflows/forge-distributor-regression.yml) checks out the pinned Forge, Distributor, and System Atlas sources. It validates all Forge product manifests and recipes, runs both application test suites, exercises signed release publication, and tests the real Agent OCI-import and CrowdSec extraction path.
 
-## General rules
+The separate [Distributor License Manager regression](.github/workflows/distributor-license-manager-regression.yml) covers signed license inspection and the License Manager UI/API contract. The [Podman host-runtime regression](.github/workflows/podman-host-runtime-regression.yml) validates supported OS package targets. Additional workflows cover focused product/build and package-inspection regressions.
 
-- Keep credentials in GitHub Actions secrets; never commit tokens.
-- Keep project-specific tests and workflows isolated.
-- Test the actual source revision selected for the run.
-- Do not treat a successful test workflow as permission to publish or deploy.
+## Rules
 
-
-System Atlas local development uses `.env.example` as the committed template. Copy it to `.env`; the API server loads it with Node.js built-in `--env-file-if-exists=.env`, and `.env` is ignored by Git.
-
-
-## Current license UI and inspection regression
-
-- System Atlas's license client maps a missing `POST /v1/licenses/inspect` route on an older Distributor deployment to an actionable API-version error rather than a generic invalid-key message.
-- Distributor's License Manager branch now supports selecting a license row to open its installation identities, copying the reference Key ID, and copying the one-time secret license key while it remains available in the active page session.
-- The Distributor branch also includes the signed, read-only inspection endpoint so the License Manager UI branch can be run locally with Atlas.
-
-The Distributor branch also includes a signed installation-only `GET /v1/catalogue` endpoint for published artifacts, host CPU compatibility, and server-side rejection of combined clustering plus distributed-services registrations.
-
-To validate the License Manager branch, manually dispatch [Forge and Distributor regression](.github/workflows/forge-distributor-regression.yml) with `forge_ref=main` and `distributor_ref=feature/license-manager-ui`. The branch is intentionally still a draft PR pending that run and review.
+- Store source-read credentials only in GitHub Actions secrets; never commit tokens.
+- Keep project-specific tests isolated in their dedicated workflows.
+- Test exact source revisions and report those SHAs with every result.
+- Do not interpret a passing test workflow as permission to publish an artifact or deploy it to a host.
+- No private source repository Actions should be triggered for this project.
