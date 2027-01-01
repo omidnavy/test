@@ -8,7 +8,7 @@ The workflows are pinned to these reviewed `main` revisions:
 
 | Project | Source revision |
 | --- | --- |
-| [System Atlas](https://github.com/omidnavy/system-atlas) | `760424cd72747ed1ae622d0fe9752df79806d292` |
+| [System Atlas](https://github.com/omidnavy/system-atlas) | `9182e76007c943a0c01ce8ca00acfdd1604c509f` |
 | [Forge](https://github.com/omidnavy/forge) | `4001a8cdace2dd6ed40dae860d30936a9d993e8e` |
 | [Distributor](https://github.com/omidnavy/distributor) | `ff32d37d9f1a37cbc24c90acc3ad9960b3fb8b75` |
 
@@ -18,7 +18,7 @@ Forge currently exposes 24 version-catalogued products. Its CrowdSec Firewall an
 
 ### System Atlas
 
-[`.github/workflows/system-atlas-regression.yml`](.github/workflows/system-atlas-regression.yml) checks out the pinned System Atlas source, verifies Node.js 26.15.1, validates installer and privileged Agent helper sources, builds the frontend, runs the complete test suite, and exercises verified host-bundle extraction from a real OCI archive with rootless Podman.
+[`.github/workflows/system-atlas-regression.yml`](.github/workflows/system-atlas-regression.yml) checks out the pinned System Atlas source, verifies Node.js 26.15.1, validates installer and privileged Agent helper sources, builds the frontend, runs the complete test suite, verifies the live Leader Overview and reduced-motion-aware Architecture interactions, and exercises verified host-bundle extraction from a real OCI archive with rootless Podman.
 
 ### Forge and Distributor
 
