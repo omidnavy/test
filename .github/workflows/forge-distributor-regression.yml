@@ -18,7 +18,7 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: bb209a71092554d3cb73285384397952886cee30
+        default: 5ce413896efd2e2f7ca77bf5082b3a8529252cd4
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
@@ -28,7 +28,7 @@ on:
       atlas_ref:
         description: System Atlas source commit to test for real Agent OCI import
         required: false
-        default: 5adb3400948863036f0e9641aed6383f0dd848e1
+        default: 560a03ae121696dff26a975c986c0a0983f4d316
         type: string
 
 permissions:
@@ -39,9 +39,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || 'bb209a71092554d3cb73285384397952886cee30' }}
+  FORGE_REF: ${{ inputs.forge_ref || '5ce413896efd2e2f7ca77bf5082b3a8529252cd4' }}
   DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'a16d828715ea10ee687c24db604a488dbfcfdb9a' }}
-  ATLAS_REF: ${{ inputs.atlas_ref || '5adb3400948863036f0e9641aed6383f0dd848e1' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '560a03ae121696dff26a975c986c0a0983f4d316' }}
 
 jobs:
   forge-checks:
