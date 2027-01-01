@@ -10,6 +10,7 @@ on:
       - .github/workflows/podman-host-runtime-regression.yml
       - .github/workflows/forge-distributor-regression.yml
       - .github/forge-distributor.request
+      - .github/podman-host-runtime.request
       - .github/workflows/distributor-license-manager-regression.yml
       - .github/oci-image-artifact.request
       - .github/adam-package-inspection.request
