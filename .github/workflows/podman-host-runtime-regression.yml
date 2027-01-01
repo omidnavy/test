@@ -438,6 +438,10 @@ jobs:
               test "$(/usr/bin/podman --version)" = "podman version 6.2.1"
               test -x /usr/libexec/podman/quadlet
               test -x /usr/libexec/podman/rootlessport
+              test -x /usr/libexec/podman/netavark
+              test -x /usr/libexec/podman/aardvark-dns
+              grep -Fq 'network_backend = "netavark"' /usr/share/containers/containers.conf.d/10-system-atlas-network.conf
+              grep -Fq 'default_rootless_network_cmd = "slirp4netns"' /usr/share/containers/containers.conf.d/10-system-atlas-network.conf
               test -L /usr/lib/systemd/system-generators/podman-system-generator
               test -L /usr/lib/systemd/user-generators/podman-user-generator
               test -x /usr/lib/systemd/system-generators/podman-system-generator
@@ -515,16 +519,15 @@ jobs:
               test "$container_netns" = "$host_netns"
               echo "Rootless host/direct networking shares the host network namespace."
 
-              # Exercise both supported rootless network helpers without external network access.
-              for network_backend in pasta slirp4netns; do
-                network_output="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
-                  /usr/bin/podman --storage-driver=vfs run \
-                    --rm --network="$network_backend" --pull=never --cgroups=disabled \
-                    localhost/atlas-rootless-smoke:13.8 \
-                    /bin/sh -ec 'test -s /etc/resolv.conf; awk '\''$2 == "00000000" { found=1 } END { exit !found }'\'' /proc/net/route; printf rootless-network-ok')"
-                test "$network_output" = "rootless-network-ok"
-                echo "Rootless $network_backend networking passed."
-              done
+              # The bundled Podman config intentionally selects slirp4netns for
+              # rootless workloads. Netavark/Aardvark is exercised below for managed bridges.
+              network_output="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \\
+                /usr/bin/podman --storage-driver=vfs run \\
+                  --rm --network=slirp4netns --pull=never --cgroups=disabled \\
+                  localhost/atlas-rootless-smoke:13.8 \\
+                  /bin/sh -ec 'test -s /etc/resolv.conf; awk '\''$2 == "00000000" { found=1 } END { exit !found }'\'' /proc/net/route; printf rootless-network-ok')"
+              test "$network_output" = "rootless-network-ok"
+              echo "Packaged slirp4netns rootless networking passed."
 
               # Exercise a user-defined Netavark network and Aardvark DNS between containers.
               runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
