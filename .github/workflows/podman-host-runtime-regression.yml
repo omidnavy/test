@@ -117,10 +117,23 @@ jobs:
           NODE
 
   host-bundle-e2e:
-    name: Build, publish, and offline-install Podman host bundle
+    name: Build, publish, and offline-install Podman host bundle (${{ matrix.podman_target }})
     runs-on: ubuntu-24.04
     needs: source-validation
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - podman_target: debian13-amd64
+            smoke_base_image: debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
+            smoke_image_tag: 13.8
+          - podman_target: debian12-amd64
+            smoke_base_image: debian:12.15-slim@sha256:a4672c0cb26fbdde88e38fa2dfb6c681942306680e41e4378b28770b6e79ee91
+            smoke_image_tag: 12.15
+          - podman_target: ubuntu2204-amd64
+            smoke_base_image: ubuntu:22.04@sha256:281c5745f657873d78e5531fc5ba8575f46ab7769b94550ac99543f122679986
+            smoke_image_tag: 22.04
     steps:
       - name: Check out test repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,7 +180,8 @@ jobs:
       - name: Build and publish the Podman host-bundle release
         id: published
         env:
-          FORGE_TEST_ROOT: ${{ runner.temp }}/podman-host-runtime-e2e
+          FORGE_TEST_ROOT: ${{ runner.temp }}/podman-host-runtime-e2e-${{ matrix.podman_target }}
+          PODMAN_TARGET: ${{ matrix.podman_target }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_TEST_API_TOKEN }}
           DISTRIBUTOR_HOST: 127.0.0.1
           DISTRIBUTOR_PORT: '8780'
@@ -271,7 +285,7 @@ jobs:
                 schema_version: 1,
                 products: [{ product_id: 'podman-runtime', product_version: '6.2.1' }],
                 delivery_type: 'host-bundle',
-                target: 'debian13-amd64',
+                target: process.env.PODMAN_TARGET,
                 engine: 'podman',
                 jobs: 4,
               }),
@@ -365,10 +379,10 @@ jobs:
               item.product_id === 'podman-runtime' &&
               item.product_version === '6.2.1' &&
               item.delivery_type === 'host-bundle' &&
-              item.profile === 'debian13-amd64');
-            assert.ok(artifact, 'Published Debian 13 host bundle is missing');
+              item.profile === process.env.PODMAN_TARGET);
+            assert.ok(artifact, 'Published host bundle is missing for ' + process.env.PODMAN_TARGET + '');
             assert.equal(artifact.package_format, 'deb');
-            assert.equal(artifact.target, 'debian13-amd64');
+            assert.equal(artifact.target, process.env.PODMAN_TARGET);
 
             const require = createRequire(join(distributorRoot, 'package.json'));
             const Database = require('better-sqlite3');
@@ -376,8 +390,8 @@ jobs:
             let fileName;
             try {
               fileName = database.prepare(
-                "SELECT file_name FROM artifacts WHERE product_id = 'podman-runtime' AND product_version = '6.2.1' AND delivery_type = 'host-bundle' AND profile = 'debian13-amd64'",
-              ).get()?.file_name;
+                "SELECT file_name FROM artifacts WHERE product_id = 'podman-runtime' AND product_version = '6.2.1' AND delivery_type = 'host-bundle' AND profile = ?",
+              ).get(process.env.PODMAN_TARGET)?.file_name;
             } finally {
               database.close();
             }
@@ -409,31 +423,40 @@ jobs:
           }
           NODE
 
-      - name: Pull the exact Debian 13.8 test base and prepare an offline smoke image
+      - name: Pull the matching OS base and prepare an offline smoke image
+        env:
+          SMOKE_BASE_IMAGE: ${{ matrix.smoke_base_image }}
+          SMOKE_IMAGE_TAG: ${{ matrix.smoke_image_tag }}
         run: |
           set -euo pipefail
-          smoke_image_id="$(podman pull --quiet docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d)"
+          smoke_image_id="$(podman pull --quiet "$SMOKE_BASE_IMAGE")"
           test -n "$smoke_image_id"
-          podman tag "$smoke_image_id" localhost/atlas-rootless-smoke:13.8
-          podman save --format oci-archive --output "$RUNNER_TEMP/podman-rootless-smoke.oci" localhost/atlas-rootless-smoke:13.8
+          podman tag "$smoke_image_id" "localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG"
+          podman save --format oci-archive --output "$RUNNER_TEMP/podman-rootless-smoke.oci" "localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG"
           test -s "$RUNNER_TEMP/podman-rootless-smoke.oci"
 
       - name: Verify offline installation, rootless Podman, and Quadlet paths
         env:
           BUNDLE_PATH: ${{ steps.published.outputs.bundle_path }}
           SMOKE_IMAGE_PATH: ${{ runner.temp }}/podman-rootless-smoke.oci
+          SMOKE_BASE_IMAGE: ${{ matrix.smoke_base_image }}
+          SMOKE_IMAGE_TAG: ${{ matrix.smoke_image_tag }}
+          PODMAN_TARGET: ${{ matrix.podman_target }}
         run: |
           set -euo pipefail
           test -s "$BUNDLE_PATH"
           podman run --rm --privileged --network=none --security-opt label=disable \
             -v "$BUNDLE_PATH:/tmp/podman-host-runtime.tar.gz:ro" \
             -v "$SMOKE_IMAGE_PATH:/tmp/podman-smoke-image.oci:ro" \
-            docker.io/library/debian:13.8-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d \
+            -e "SMOKE_IMAGE_TAG=$SMOKE_IMAGE_TAG" \
+            -e "PODMAN_TARGET=$PODMAN_TARGET" \
+            "$SMOKE_BASE_IMAGE" \
             bash -s <<'CONTAINER_SCRIPT'
               set -Eeuo pipefail
               mkdir -p /opt/atlas-podman
               tar -xzf /tmp/podman-host-runtime.tar.gz -C /opt/atlas-podman
               cd /opt/atlas-podman
+              grep -Fq "\"target\": \"$PODMAN_TARGET\"" metadata.json
               ./install.sh
               test "$(/usr/bin/podman --version)" = "podman version 6.2.1"
               test -x /usr/libexec/podman/quadlet
@@ -483,7 +506,7 @@ jobs:
               Description=System Atlas system Quadlet acceptance
 
               [Container]
-              Image=localhost/atlas-rootless-smoke:13.8
+              Image=localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG
               ContainerName=atlas-system-quadlet-smoke
               Pull=never
 
@@ -494,7 +517,7 @@ jobs:
                 /usr/lib/systemd/system-generators/podman-system-generator \
                 /tmp/atlas-system-generator-output
               test -s /tmp/atlas-system-generator-output/atlas-system-smoke.service
-              grep -Fq 'localhost/atlas-rootless-smoke:13.8' \
+              grep -Fq 'localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG' \
                 /tmp/atlas-system-generator-output/atlas-system-smoke.service
               test -L /tmp/atlas-system-generator-output/default.target.wants/atlas-system-smoke.service
 
@@ -504,7 +527,7 @@ jobs:
               container_output="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
                 /usr/bin/podman --storage-driver=vfs run \
                   --rm --network=none --pull=never --cgroups=disabled \
-                  localhost/atlas-rootless-smoke:13.8 \
+                  localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG \
                   /bin/sh -ec 'printf atlas-rootless-container-ok')"
               test "$container_output" = "atlas-rootless-container-ok"
 
@@ -514,7 +537,7 @@ jobs:
               container_netns="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \\
                 /usr/bin/podman --storage-driver=vfs run \\
                   --rm --network=host --pull=never --cgroups=disabled \\
-                  localhost/atlas-rootless-smoke:13.8 \\
+                  localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG \\
                   /bin/sh -ec 'readlink /proc/self/ns/net')"
               test "$container_netns" = "$host_netns"
               echo "Rootless host/direct networking shares the host network namespace."
@@ -524,7 +547,7 @@ jobs:
               network_output="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \\
                 /usr/bin/podman --storage-driver=vfs run \\
                   --rm --network=slirp4netns --pull=never --cgroups=disabled \\
-                  localhost/atlas-rootless-smoke:13.8 \\
+                  localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG \\
                   /bin/sh -ec 'test -s /etc/resolv.conf; awk '\''$2 == "00000000" { found=1 } END { exit !found }'\'' /proc/net/route; printf rootless-network-ok')"
               test "$network_output" = "rootless-network-ok"
               echo "Packaged slirp4netns rootless networking passed."
@@ -537,12 +560,12 @@ jobs:
                   --detach --name atlas-dns-target \
                   --network=atlas-ci-smoke --network-alias=atlas-dns-target \
                   --pull=never --cgroups=disabled \
-                  localhost/atlas-rootless-smoke:13.8 \
+                  localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG \
                   /bin/sh -ec 'exec sleep 60'
               dns_result="$(runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
                 /usr/bin/podman --storage-driver=vfs run \
                   --rm --network=atlas-ci-smoke --pull=never --cgroups=disabled \
-                  localhost/atlas-rootless-smoke:13.8 \
+                  localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG \
                   /usr/bin/getent hosts atlas-dns-target)"
               test -n "$dns_result"
               runuser -u atlas-test -- env HOME=/home/atlas-test XDG_RUNTIME_DIR=/run/user/1001 \
@@ -558,7 +581,7 @@ jobs:
               Description=System Atlas user Quadlet acceptance
 
               [Container]
-              Image=localhost/atlas-rootless-smoke:13.8
+              Image=localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG
               ContainerName=atlas-user-quadlet-smoke
               Pull=never
 
@@ -573,7 +596,7 @@ jobs:
                 /usr/lib/systemd/user-generators/podman-user-generator \
                 /home/atlas-test/quadlet-generator-output
               test -s /home/atlas-test/quadlet-generator-output/atlas-user-smoke.service
-              grep -Fq 'localhost/atlas-rootless-smoke:13.8' \
+              grep -Fq 'localhost/atlas-rootless-smoke:$SMOKE_IMAGE_TAG' \
                 /home/atlas-test/quadlet-generator-output/atlas-user-smoke.service
               test -L /home/atlas-test/quadlet-generator-output/default.target.wants/atlas-user-smoke.service
 
