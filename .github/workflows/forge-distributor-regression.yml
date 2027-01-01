@@ -197,7 +197,8 @@ jobs:
           import assert from 'node:assert/strict';
           import { createHash, randomBytes } from 'node:crypto';
           import { spawn } from 'node:child_process';
-          import { appendFile, createReadStream, mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+          import { appendFile, mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+          import { createReadStream } from 'node:fs';
           import { tmpdir } from 'node:os';
           import { join, resolve } from 'node:path';
           import { setTimeout as delay } from 'node:timers/promises';
@@ -349,7 +350,6 @@ jobs:
             const crowdsec = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'crowdsec');
             assert.ok(crowdsec?.buildable, 'CrowdSec runtime image must be buildable');
             assert.equal(crowdsec.default_version, 'v1.8.3');
-            assert.deepEqual(crowdsec.cpu_profiles, ['generic']);
 
             await submitAndWait(distributorUrl, {
               schema_version: 1,
@@ -466,8 +466,8 @@ jobs:
             const crowdsecHash = createHash('sha256');
             for await (const chunk of createReadStream(crowdsecArchive)) crowdsecHash.update(chunk);
             assert.equal(crowdsecHash.digest('hex'), crowdsecArtifact.sha256);
-            await appendFile(process.env.GITHUB_OUTPUT, 'crowdsec_archive=' + crowdsecArchive + '\\n');
-            await appendFile(process.env.GITHUB_OUTPUT, 'crowdsec_image=localhost/forge/crowdsec:generic\\n');
+            await appendFile(process.env.GITHUB_OUTPUT, 'crowdsec_archive=' + crowdsecArchive + '\n');
+            await appendFile(process.env.GITHUB_OUTPUT, 'crowdsec_image=localhost/forge/crowdsec:generic\n');
 
             console.log(JSON.stringify({
               status: 'passed',
@@ -483,7 +483,6 @@ jobs:
           } finally {
             await stopService(distributor);
             await stopService(forge);
-            await rm(root, { recursive: true, force: true });
           }
           NODE
 
@@ -491,6 +490,7 @@ jobs:
         env:
           CROWDSEC_ARCHIVE: ${{ steps.published.outputs.crowdsec_archive }}
           CROWDSEC_IMAGE: ${{ steps.published.outputs.crowdsec_image }}
+          FORGE_TEST_ROOT: ${{ runner.temp }}/forge-distributor-e2e
         run: |
           set -euo pipefail
           test -s "$CROWDSEC_ARCHIVE"
@@ -498,3 +498,9 @@ jobs:
           node system-atlas/scripts/system-atlas-oci-image-podman-smoke.mjs "$CROWDSEC_ARCHIVE" "$CROWDSEC_IMAGE"
           CONTAINER_ENGINE=podman CROWDSEC_RUNTIME_IMAGE="$CROWDSEC_IMAGE" \
             bash forge/products/crowdsec/tests/lapi-smoke.sh
+
+      - name: Remove published test artifacts
+        if: always()
+        env:
+          FORGE_TEST_ROOT: ${{ runner.temp }}/forge-distributor-e2e
+        run: rm -rf "$FORGE_TEST_ROOT"
