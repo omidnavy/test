@@ -36,7 +36,7 @@ concurrency:
 
 # Push and pull-request runs use this pinned private source revision; workflow_dispatch can override atlas_ref.
 env:
-  ATLAS_REF: ${{ inputs.atlas_ref || 'edf5e8f931c6de5ca06019eb0a90d4e63bc77738' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || 'a2db69a9564c782ffb45a98fb9ba6cd75d821b86' }}
 
 jobs:
   system-atlas-checks:
