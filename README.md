@@ -8,7 +8,7 @@ The workflows are pinned to these reviewed `main` revisions:
 
 | Project | Source revision |
 | --- | --- |
-| [System Atlas](https://github.com/omidnavy/system-atlas) | `0c3fa2864fc4cce68a0150ec5f8f9febd01700a7` |
+| [System Atlas](https://github.com/omidnavy/system-atlas) | `b1777da560c155a37246923680be0555ccb016a1` |
 | [Forge](https://github.com/omidnavy/forge) | `4001a8cdace2dd6ed40dae860d30936a9d993e8e` |
 | [Distributor](https://github.com/omidnavy/distributor) | `ff32d37d9f1a37cbc24c90acc3ad9960b3fb8b75` |
 
