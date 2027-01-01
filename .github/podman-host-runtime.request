@@ -1,5 +1,5 @@
 {
-  "purpose": "Re-run Podman 6.2.1 host package build with pinned Podman, Netavark and Aardvark sources, packaged Quadlet, offline Debian installation and both container network modes",
+  "purpose": "Build and offline-install Podman 6.2.1 native host bundles for Debian 13, Debian 12 and Ubuntu 22.04; verify Quadlet and managed/host network modes",
   "forge_ref": "640b78c4dc8963374e5d271c0eda9636e3d4eaa1",
   "distributor_ref": "cb8301398fda6d9c5044a2801d3de63d750ecab8",
   "targets": [
