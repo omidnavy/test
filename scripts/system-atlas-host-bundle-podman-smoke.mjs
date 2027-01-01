@@ -14,7 +14,7 @@ const { importAgentArtifactTask } = await import(
 );
 
 const root = await mkdtemp(join(tmpdir(), "atlas-host-bundle-podman-smoke-"));
-const imageReference = "localhost/forge/crowdsec-firewall-bouncer:broadwell";
+const imageReference = "localhost/forge/crowdsec-firewall-bouncer:generic";
 const dataDirectory = join(root, "agent-data");
 let imageBuilt = false;
 
@@ -29,7 +29,7 @@ try {
 
   const productId = "crowdsec-firewall-bouncer";
   const productVersion = "v0.0.38";
-  const profile = "broadwell";
+  const profile = "generic";
   const metadata = {
     schemaVersion: 1,
     product: productId,
@@ -94,7 +94,7 @@ try {
     }]
   }, {
     dataDirectory,
-    inventory: { containerRuntime: { podman: { installed: true } } },
+    inventory: { containerRuntime: { podman: { installed: true, runtimeUsable: true, rootless: true } } },
     runCommand: run
   });
 
