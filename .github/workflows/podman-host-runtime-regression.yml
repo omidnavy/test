@@ -24,7 +24,7 @@ on:
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: 8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c
+        default: cb8301398fda6d9c5044a2801d3de63d750ecab8
         type: string
 
 permissions:
@@ -36,7 +36,7 @@ concurrency:
 
 env:
   FORGE_REF: ${{ github.event.inputs.forge_ref || '640b78c4dc8963374e5d271c0eda9636e3d4eaa1' }}
-  DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || '8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c' }}
+  DISTRIBUTOR_REF: ${{ github.event.inputs.distributor_ref || 'cb8301398fda6d9c5044a2801d3de63d750ecab8' }}
 
 jobs:
   source-validation:
@@ -185,8 +185,8 @@ jobs:
           FORGE_API_TOKEN: ${{ secrets.FORGE_TEST_API_TOKEN }}
           DISTRIBUTOR_HOST: 127.0.0.1
           DISTRIBUTOR_PORT: '8780'
-          DISTRIBUTOR_DB_PATH: ${{ runner.temp }}/podman-host-runtime-e2e/distributor.sqlite
-          DISTRIBUTOR_ARTIFACTS_PATH: ${{ runner.temp }}/podman-host-runtime-e2e/artifacts
+          DISTRIBUTOR_DB_PATH: ${{ runner.temp }}/podman-host-runtime-e2e-${{ matrix.podman_target }}/distributor.sqlite
+          DISTRIBUTOR_ARTIFACTS_PATH: ${{ runner.temp }}/podman-host-runtime-e2e-${{ matrix.podman_target }}/artifacts
           DISTRIBUTOR_ADMIN_TOKEN: ${{ secrets.DISTRIBUTOR_TEST_ADMIN_TOKEN }}
           DISTRIBUTOR_LICENSE_PEPPER: ${{ secrets.DISTRIBUTOR_TEST_LICENSE_PEPPER }}
           DISTRIBUTOR_FORGE_URL: http://127.0.0.1:8765
