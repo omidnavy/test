@@ -1,5 +1,5 @@
 schema_version: 1
-forge_commit: 6d12b317e78ff0c93e8a56fb139b04e7d840565e
+forge_commit: 261e65ec29ca87c480ba16ff8cda0ab0bcb25bf4
 distributor_commit: cb8301398fda6d9c5044a2801d3de63d750ecab8
-system_atlas_commit: 5f732342fe6c2479cce881699f0c1fcb4e5ee334
+system_atlas_commit: c2cf7a00491d678018faf823db3096ce0854b2ae
 purpose: Run complete Forge and Distributor checks and the integrated Forge-to-Distributor release publication test using the current source commits; include all 24 Forge products.
