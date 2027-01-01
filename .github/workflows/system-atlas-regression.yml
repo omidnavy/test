@@ -24,7 +24,7 @@ on:
       atlas_ref:
         description: System Atlas branch, tag, or commit to test
         required: false
-        default: cab30b0a85a530bd3e5158a582dc09b5d4518909
+        default: 96bcc98cc365e05b4403bbb637238972d829854d
         type: string
 
 permissions:
@@ -36,7 +36,7 @@ concurrency:
 
 # Push and pull-request runs use this pinned private source revision; workflow_dispatch can override atlas_ref.
 env:
-  ATLAS_REF: ${{ inputs.atlas_ref || 'cab30b0a85a530bd3e5158a582dc09b5d4518909' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '96bcc98cc365e05b4403bbb637238972d829854d' }}
 
 jobs:
   system-atlas-checks:
@@ -74,7 +74,8 @@ jobs:
           node --check scripts/agent/host-service-root-helper.mjs
           node --check scripts/agent/podman-runtime-root-helper.mjs
           node --check scripts/prepare-installation.mjs
-          bash -n scripts/install-debian.sh scripts/agent/install-host-service-helper.sh
+          node --check scripts/prepare-agent-installation.mjs
+          bash -n scripts/install-debian.sh scripts/install-agent-debian.sh scripts/agent/install-host-service-helper.sh
 
       - name: Install System Atlas dependencies
         working-directory: system-atlas
