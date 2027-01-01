@@ -9,6 +9,7 @@ on:
       - .github/system-atlas.request
       - .github/podman-host-runtime.request
       - .github/workflows/system-atlas-regression.yml
+      - .github/workflows/podman-host-runtime-regression.yml
       - .github/workflows/openappsec-adam-package-inspection.yml
       - .github/adam-package-inspection.request
       - .github/forge-openappsec-adam.request
