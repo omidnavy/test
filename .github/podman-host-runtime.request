@@ -1,7 +1,7 @@
 {
-  "purpose": "Re-run Podman host package build after correcting immutable network helper commit pins",
-  "forge_ref": "0fa9d95f1eea38e1604d72b854400807b77c08ba",
-  "distributor_ref": "8bf77872fb8c4fb5b0214ba46e34bf0aa1af6d7c",
+  "purpose": "Re-run Podman 6.2.1 host package build with pinned Podman, Netavark and Aardvark sources, packaged Quadlet, offline Debian installation and both container network modes",
+  "forge_ref": "640b78c4dc8963374e5d271c0eda9636e3d4eaa1",
+  "distributor_ref": "cb8301398fda6d9c5044a2801d3de63d750ecab8",
   "targets": [
     "debian13-amd64",
     "debian12-amd64",
