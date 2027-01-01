@@ -1,3 +1,3 @@
 schema_version: 1
-system_atlas_commit: cb0033073e4c39940b4a1ba8011ae5ca312147c4
+system_atlas_commit: e4ae62366501dfff7902c546a0f17aa4d24d97e1
 purpose: Validate the complete System Atlas test suite, including per-OCI-workload Podman-managed versus host network desired settings, architecture validation, and deployment intent propagation.
