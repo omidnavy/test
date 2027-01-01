@@ -1,3 +1,3 @@
 schema_version: 1
-system_atlas_commit: 3281e625b65235533e83583fcba216716fd1bf5b
-purpose: Validate Linux x86-64 CPU feature detection, CPU-profile compatibility, and the complete System Atlas test suite.
+system_atlas_commit: cb0033073e4c39940b4a1ba8011ae5ca312147c4
+purpose: Validate the complete System Atlas test suite, including per-OCI-workload Podman-managed versus host network desired settings, architecture validation, and deployment intent propagation.
