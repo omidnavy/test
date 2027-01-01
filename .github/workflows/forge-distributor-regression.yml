@@ -19,17 +19,17 @@ on:
       forge_ref:
         description: Forge branch, tag, or commit to test
         required: false
-        default: 2a2a0e883d5def89b694470b56d9effa401ff9c0
+        default: 6d12b317e78ff0c93e8a56fb139b04e7d840565e
         type: string
       distributor_ref:
         description: Distributor branch, tag, or commit to test
         required: false
-        default: a16d828715ea10ee687c24db604a488dbfcfdb9a
+        default: cb8301398fda6d9c5044a2801d3de63d750ecab8
         type: string
       atlas_ref:
         description: System Atlas source commit to test for real Agent OCI import
         required: false
-        default: 3281e625b65235533e83583fcba216716fd1bf5b
+        default: 5f732342fe6c2479cce881699f0c1fcb4e5ee334
         type: string
 
 permissions:
@@ -40,9 +40,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FORGE_REF: ${{ inputs.forge_ref || '2a2a0e883d5def89b694470b56d9effa401ff9c0' }}
-  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'a16d828715ea10ee687c24db604a488dbfcfdb9a' }}
-  ATLAS_REF: ${{ inputs.atlas_ref || '3281e625b65235533e83583fcba216716fd1bf5b' }}
+  FORGE_REF: ${{ inputs.forge_ref || '6d12b317e78ff0c93e8a56fb139b04e7d840565e' }}
+  DISTRIBUTOR_REF: ${{ inputs.distributor_ref || 'cb8301398fda6d9c5044a2801d3de63d750ecab8' }}
+  ATLAS_REF: ${{ inputs.atlas_ref || '5f732342fe6c2479cce881699f0c1fcb4e5ee334' }}
 
 jobs:
   forge-checks:
@@ -81,8 +81,8 @@ jobs:
           import { loadProductCatalogue } from './forge/forge-app/src/catalogue.js';
 
           const catalogue = await loadProductCatalogue();
-          assert.equal(catalogue.total, 23, 'expected all 23 reference products');
-          assert.equal(catalogue.manifestCount, 23, 'every product must have product.json');
+          assert.equal(catalogue.total, 24, 'expected all 24 reference products');
+          assert.equal(catalogue.manifestCount, 24, 'every product must have product.json');
           assert.equal(catalogue.invalidCount, 0, 'all product manifests and recipes must be valid');
 
           for (const product of catalogue.products) {
@@ -348,7 +348,7 @@ jobs:
             assert.equal(catalogueResult.body.build_supervision_ready, true);
             assert.equal(catalogueResult.body.release_trust_configured, true);
             assert.equal(catalogueResult.body.release_key_id_matches, true);
-            assert.equal(catalogueResult.body.catalogue.total, 23);
+            assert.equal(catalogueResult.body.catalogue.total, 24);
             assert.equal(catalogueResult.body.catalogue.unbuildable_count, 0);
 
             const crowdsec = catalogueResult.body.catalogue.products.find((item) => item.product_id === 'crowdsec');
